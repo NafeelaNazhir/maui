@@ -146,6 +146,36 @@ public class CollectionViewViewModel : INotifyPropertyChanged
 		SelectedItems.CollectionChanged += OnSelectedItemsChanged;
 	}
 
+	public void ResetHeaderFooterProperties()
+	{
+		_emptyView = null;
+		_emptyViewTemplate = null;
+		_header = null;
+		_footer = null;
+		_headerTemplate = null;
+		_footerTemplate = null;
+		_groupHeaderTemplate = CreateDefaultGroupHeaderTemplate();
+		_groupFooterTemplate = null;
+		_itemsLayout = new LinearItemsLayout(ItemsLayoutOrientation.Vertical);
+		_itemsSourceType = ItemsSourceType.ObservableCollection5T;
+		_isGrouped = false;
+
+		SetItemTemplate();
+
+		OnPropertyChanged(nameof(EmptyView));
+		OnPropertyChanged(nameof(EmptyViewTemplate));
+		OnPropertyChanged(nameof(Header));
+		OnPropertyChanged(nameof(Footer));
+		OnPropertyChanged(nameof(HeaderTemplate));
+		OnPropertyChanged(nameof(FooterTemplate));
+		OnPropertyChanged(nameof(GroupHeaderTemplate));
+		OnPropertyChanged(nameof(GroupFooterTemplate));
+		OnPropertyChanged(nameof(ItemsLayout));
+		OnPropertyChanged(nameof(ItemsSourceType));
+		OnPropertyChanged(nameof(IsGrouped));
+		OnPropertyChanged(nameof(ShowAddRemoveButtons));
+	}
+
 	public void ResetItemsSourceProperties()
 	{
 		ClearSelection();
