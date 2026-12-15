@@ -157,32 +157,25 @@ public class CollectionViewViewModel : INotifyPropertyChanged
 
 	public void ResetHeaderFooterProperties()
 	{
-		_emptyView = null;
-		_emptyViewTemplate = null;
-		_header = null;
-		_footer = null;
-		_headerTemplate = null;
-		_footerTemplate = null;
-		_groupHeaderTemplate = CreateDefaultGroupHeaderTemplate();
-		_groupFooterTemplate = null;
-		_itemsLayout = new LinearItemsLayout(ItemsLayoutOrientation.Vertical);
-		_itemsSourceType = ItemsSourceType.ObservableCollection5T;
-		_isGrouped = false;
+		EmptyView = null;
+		EmptyViewTemplate = null;
+		Header = null;
+		Footer = null;
+		HeaderTemplate = null;
+		FooterTemplate = null;
+		IsGrouped = false;
+		GroupHeaderTemplate = CreateDefaultGroupHeaderTemplate();
+		GroupFooterTemplate = null;
+		ItemsLayout = new LinearItemsLayout(ItemsLayoutOrientation.Vertical);
 
-		SetItemTemplate();
+		// The ItemsSourceType setter refreshes the item template only when the value changes.
+		if (ItemsSourceType == ItemsSourceType.ObservableCollection5T)
+			SetItemTemplate();
+		else
+			ItemsSourceType = ItemsSourceType.ObservableCollection5T;
 
-		OnPropertyChanged(nameof(EmptyView));
-		OnPropertyChanged(nameof(EmptyViewTemplate));
-		OnPropertyChanged(nameof(Header));
-		OnPropertyChanged(nameof(Footer));
-		OnPropertyChanged(nameof(HeaderTemplate));
-		OnPropertyChanged(nameof(FooterTemplate));
-		OnPropertyChanged(nameof(GroupHeaderTemplate));
-		OnPropertyChanged(nameof(GroupFooterTemplate));
-		OnPropertyChanged(nameof(ItemsLayout));
-		OnPropertyChanged(nameof(ItemsSourceType));
-		OnPropertyChanged(nameof(IsGrouped));
-		OnPropertyChanged(nameof(ShowAddRemoveButtons));
+		SelectedItems = new ObservableCollection<object>();
+		SelectedItems.CollectionChanged += OnSelectedItemsChanged;
 	}
 
 	public object EmptyView
@@ -418,6 +411,15 @@ public class CollectionViewViewModel : INotifyPropertyChanged
 				_ => null
 			};
 		}
+	}
+
+	public void ClearItems()
+	{
+		if (ItemsSource is not ObservableCollection<CollectionViewTestItem> items)
+			return;
+
+		items.Clear();
+		OnPropertyChanged(nameof(ItemsSource));
 	}
 
 	public ItemSizingStrategy ItemSizingStrategy
