@@ -17,4 +17,9 @@ public partial class CollectionViewHeaderPage : ContentPage
 		_viewModel.ResetHeaderFooterProperties();
 		await Navigation.PushAsync(new HeaderFooterOptionsPage(_viewModel));
 	}
+
+	private void ClearItems_Clicked(object sender, EventArgs e)
+	{
+		_viewModel.ClearItems();
+	}
 }

@@ -132,7 +132,7 @@ public partial class HeaderFooterOptionsPage : ContentPage
 			_viewModel.ItemTemplate = new DataTemplate(() =>
 			{
 				var label = new Label();
-				label.SetBinding(Label.TextProperty, new Binding("Caption"));
+				label.SetBinding(Label.TextProperty, new Binding("Caption", stringFormat: "Basic:{0}"));
 				return label;
 			});
 		}

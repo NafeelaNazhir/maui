@@ -29,6 +29,15 @@ public class CollectionView_HeaderFooterFeatureTests : _GalleryUITest
 	public const string ItemsLayoutVerticalGrid = "ItemsLayoutVerticalGrid";
 	public const string GroupHeaderTemplateGrid = "GroupHeaderTemplateGrid";
 	public const string GroupFooterTemplateGrid = "GroupFooterTemplateGrid";
+	public const string BasicItemTemplateApple = "Basic:Apple";
+	public const string BasicItemTemplateMango = "Basic:Mango";
+	public const string HeaderStringValue = "CollectionView Header(String)";
+	public const string FooterStringValue = "CollectionView Footer(String)";
+	public const string HeaderViewLabel = "HeaderViewLabel";
+	public const string FooterViewLabel = "FooterViewLabel";
+	public const string HeaderTemplateLabel = "HeaderTemplateLabel";
+	public const string FooterTemplateLabel = "FooterTemplateLabel";
+	public const string ClearHeaderFooterItems = "ClearHeaderFooterItems";
 
 	public override string GalleryPageName => HeaderFooterFeatureMatrix;
 	protected override string GallerySubPageButton => "HeaderFooterViewButton";
@@ -53,11 +62,10 @@ public class CollectionView_HeaderFooterFeatureTests : _GalleryUITest
 		App.Tap(Apply);
 	}
 
-	private double GetFirstItemTopInset()
+	private void WaitForElements(params string[] automationIds)
 	{
-		var collectionView = App.WaitForElementTillPageNavigationSettled("CollectionViewControl").GetRect();
-		var apple = App.WaitForElementTillPageNavigationSettled("Apple").GetRect();
-		return apple.Y - collectionView.Y;
+		foreach (var automationId in automationIds)
+			App.WaitForElementTillPageNavigationSettled(automationId);
 	}
 
 	[Test]
@@ -65,7 +73,7 @@ public class CollectionView_HeaderFooterFeatureTests : _GalleryUITest
 	public void VerifyFeatureOptionsResetWhenReopeningOptions()
 	{
 		ApplyOptions(ItemsSourceNone);
-		App.WaitForNoElement("Apple");
+		App.WaitForNoElement("Banana");
 
 		ApplyOptions();
 		App.WaitForElementTillPageNavigationSettled("Apple");
@@ -78,10 +86,9 @@ public class CollectionView_HeaderFooterFeatureTests : _GalleryUITest
 	public void VerifyBasicItemTemplatePreservedWhenChangingItemsSource(string firstOption, string secondOption)
 	{
 		ApplyOptions();
-		var defaultInset = GetFirstItemTopInset();
 
 		ApplyOptions(firstOption, secondOption);
-		Assert.That(GetFirstItemTopInset(), Is.LessThan(defaultInset));
+		App.WaitForElementTillPageNavigationSettled(BasicItemTemplateApple);
 	}
 
 	[TestCase(HeaderString, FooterString, "CollectionView Header(String)", "CollectionView Footer(String)")]
@@ -101,14 +108,30 @@ public class CollectionView_HeaderFooterFeatureTests : _GalleryUITest
 
 	[Test]
 	[ShardedTestCategory(UITestCategories.CollectionView, shard: 6)]
-	public void VerifyHeaderStringWithItemsSourceObservableCollection25()
+	public void VerifyFooterViewAfterClearingItems()
 	{
-		ApplyOptions(HeaderString, ItemsSourceObservableCollection25);
-		App.WaitForElementTillPageNavigationSettled("CollectionView Header(String)");
+		ApplyOptions(FooterGrid, ItemsSourceObservableCollection25);
 		App.WaitForElementTillPageNavigationSettled("Apple");
 		App.ScrollDown("CollectionViewControl", ScrollStrategy.Gesture, 0.9, 500);
 		App.WaitForElementTillPageNavigationSettled("Pepper");
-		App.WaitForNoElement("CollectionView Header(String)");
+
+		App.WaitForElementTillPageNavigationSettled(ClearHeaderFooterItems);
+		App.Tap(ClearHeaderFooterItems);
+
+		App.WaitForNoElement("Pepper");
+		App.WaitForElementTillPageNavigationSettled(FooterViewLabel);
+	}
+
+	[Test]
+	[ShardedTestCategory(UITestCategories.CollectionView, shard: 6)]
+	public void VerifyHeaderStringWithItemsSourceObservableCollection25()
+	{
+		ApplyOptions(HeaderString, ItemsSourceObservableCollection25);
+		App.WaitForElementTillPageNavigationSettled(HeaderStringValue);
+		App.WaitForElementTillPageNavigationSettled("Apple");
+		App.ScrollDown("CollectionViewControl", ScrollStrategy.Gesture, 0.9, 500);
+		App.WaitForElementTillPageNavigationSettled("Pepper");
+		App.WaitForNoElement(HeaderStringValue);
 	}
 
 	[Test]
@@ -116,9 +139,7 @@ public class CollectionView_HeaderFooterFeatureTests : _GalleryUITest
 	public void VerifyHeaderStringWithItemsSourceObservableCollection5()
 	{
 		ApplyOptions(HeaderString);
-		App.WaitForElementTillPageNavigationSettled("CollectionView Header(String)");
-		App.WaitForElementTillPageNavigationSettled("Apple");
-		App.WaitForElementTillPageNavigationSettled("Mango");
+		WaitForElements(HeaderStringValue, "Apple", "Mango");
 	}
 
 	[Test]
@@ -126,7 +147,7 @@ public class CollectionView_HeaderFooterFeatureTests : _GalleryUITest
 	public void VerifyHeaderStringWithItemsSourceNone()
 	{
 		ApplyOptions(HeaderString, ItemsSourceNone);
-		App.WaitForElementTillPageNavigationSettled("CollectionView Header(String)");
+		App.WaitForElementTillPageNavigationSettled(HeaderStringValue);
 	}
 
 	[Test]
@@ -146,9 +167,7 @@ public class CollectionView_HeaderFooterFeatureTests : _GalleryUITest
 	public void VerifyHeaderViewWithItemsSourceObservableCollection5()
 	{
 		ApplyOptions(HeaderGrid, ItemsSourceObservableCollection5);
-		App.WaitForElementTillPageNavigationSettled("HeaderViewLabel");
-		App.WaitForElementTillPageNavigationSettled("Apple");
-		App.WaitForElementTillPageNavigationSettled("Mango");
+		WaitForElements(HeaderViewLabel, "Apple", "Mango");
 	}
 
 	[Test]
@@ -156,7 +175,7 @@ public class CollectionView_HeaderFooterFeatureTests : _GalleryUITest
 	public void VerifyHeaderViewWithItemsSourceNone()
 	{
 		ApplyOptions(HeaderGrid, ItemsSourceNone);
-		App.WaitForElementTillPageNavigationSettled("HeaderViewLabel");
+		App.WaitForElementTillPageNavigationSettled(HeaderViewLabel);
 	}
 
 #if TEST_FAILS_ON_WINDOWS //related issues:https://github.com/dotnet/maui/issues/28022
@@ -346,8 +365,8 @@ public class CollectionView_HeaderFooterFeatureTests : _GalleryUITest
 	public void VerifyHeaderStringWhenBasicDataTemplateView()
 	{
 		ApplyOptions(HeaderString, ItemTemplateBasic);
-		App.WaitForElementTillPageNavigationSettled("Apple");
-		App.WaitForElementTillPageNavigationSettled("Mango");
+		App.WaitForElementTillPageNavigationSettled(BasicItemTemplateApple);
+		App.WaitForElementTillPageNavigationSettled(BasicItemTemplateMango);
 		App.WaitForElementTillPageNavigationSettled("CollectionView Header(String)");
 	}
 
@@ -356,21 +375,12 @@ public class CollectionView_HeaderFooterFeatureTests : _GalleryUITest
 	public void VerifyHeaderViewWhenBasicDataTemplateView()
 	{
 		ApplyOptions(HeaderGrid, ItemTemplateBasic);
-		App.WaitForElementTillPageNavigationSettled("Apple");
-		App.WaitForElementTillPageNavigationSettled("Mango");
+		App.WaitForElementTillPageNavigationSettled(BasicItemTemplateApple);
+		App.WaitForElementTillPageNavigationSettled(BasicItemTemplateMango);
 		App.WaitForElementTillPageNavigationSettled("HeaderViewLabel");
 	}
 
 #if TEST_FAILS_ON_WINDOWS  //In windows, related issue: https://github.com/dotnet/maui/issues/27946  
-	[Test]
-	[ShardedTestCategory(UITestCategories.CollectionView, shard: 3)]
-	public void VerifyHeaderStringWithItemsLayoutVerticalGrid()
-	{
-		ApplyOptions(HeaderString, ItemsLayoutVerticalGrid);
-		App.WaitForElementTillPageNavigationSettled("CollectionView Header(String)");
-		App.WaitForElementTillPageNavigationSettled("Apple");
-		App.WaitForElementTillPageNavigationSettled("Mango");
-	}
 
 	[Test]
 	[ShardedTestCategory(UITestCategories.CollectionView, shard: 6)]
@@ -426,12 +436,22 @@ public class CollectionView_HeaderFooterFeatureTests : _GalleryUITest
 		App.ScrollRight("CollectionViewControl", ScrollStrategy.Gesture, 0.9, 500);
 		App.WaitForElementTillPageNavigationSettled("Mango");
 	}
+
+	[Test]
+	[ShardedTestCategory(UITestCategories.CollectionView, shard: 3)]
+	public void VerifyHeaderStringWithItemsLayoutVerticalGrid()
+	{
+		ApplyOptions(HeaderString, ItemsLayoutVerticalGrid);
+		App.WaitForElementTillPageNavigationSettled("CollectionView Header(String)");
+		App.WaitForElementTillPageNavigationSettled("Apple");
+		App.WaitForElementTillPageNavigationSettled("Mango");
+	}
 #endif
 #endif
 
 	[Test]
 	[ShardedTestCategory(UITestCategories.CollectionView, shard: 7)]
-	public void VerifyHeaderTemplateWithItemsSourceObserableCollection5()
+	public void VerifyHeaderTemplateWithItemsSourceObservableCollection5()
 	{
 		ApplyOptions(HeaderTemplateGrid);
 		App.WaitForElementTillPageNavigationSettled("HeaderTemplateLabel");
@@ -441,7 +461,7 @@ public class CollectionView_HeaderFooterFeatureTests : _GalleryUITest
 
 	[Test]
 	[ShardedTestCategory(UITestCategories.CollectionView, shard: 7)]
-	public void VerifyHeaderTemplateWithItemsSourceObserableCollection25()
+	public void VerifyHeaderTemplateWithItemsSourceObservableCollection25()
 	{
 		ApplyOptions(HeaderTemplateGrid, ItemsSourceObservableCollection25);
 		App.WaitForElementTillPageNavigationSettled("HeaderTemplateLabel");
@@ -472,7 +492,7 @@ public class CollectionView_HeaderFooterFeatureTests : _GalleryUITest
 
 	[Test]
 	[ShardedTestCategory(UITestCategories.CollectionView, shard: 1)]
-	public void VerifyHeaderTempalteWhenFooterTemplateView()
+	public void VerifyHeaderTemplateWhenFooterTemplateView()
 	{
 		ApplyOptions(HeaderTemplateGrid, FooterTemplateGrid);
 		App.WaitForElementTillPageNavigationSettled("HeaderTemplateLabel");
@@ -545,8 +565,8 @@ public class CollectionView_HeaderFooterFeatureTests : _GalleryUITest
 	{
 		ApplyOptions(HeaderTemplateGrid, ItemTemplateBasic);
 		App.WaitForElementTillPageNavigationSettled("HeaderTemplateLabel");
-		App.WaitForElementTillPageNavigationSettled("Apple");
-		App.WaitForElementTillPageNavigationSettled("Mango");
+		App.WaitForElementTillPageNavigationSettled(BasicItemTemplateApple);
+		App.WaitForElementTillPageNavigationSettled(BasicItemTemplateMango);
 	}
 
 #if TEST_FAILS_ON_WINDOWS && TEST_FAILS_ON_IOS && TEST_FAILS_ON_CATALYST //In windows, related issue: https://github.com/dotnet/maui/issues/27946 , HeaderTemplate is not shown
@@ -840,7 +860,7 @@ public class CollectionView_HeaderFooterFeatureTests : _GalleryUITest
 	{
 		ApplyOptions(FooterString, ItemTemplateBasic);
 		App.WaitForElementTillPageNavigationSettled("CollectionView Footer(String)");
-		App.WaitForElementTillPageNavigationSettled("Apple");
+		App.WaitForElementTillPageNavigationSettled(BasicItemTemplateApple);
 	}
 
 	[Test]
@@ -849,7 +869,7 @@ public class CollectionView_HeaderFooterFeatureTests : _GalleryUITest
 	{
 		ApplyOptions(FooterGrid, ItemTemplateBasic);
 		App.WaitForElementTillPageNavigationSettled("FooterViewLabel");
-		App.WaitForElementTillPageNavigationSettled("Apple");
+		App.WaitForElementTillPageNavigationSettled(BasicItemTemplateApple);
 	}
 
 #if TEST_FAILS_ON_WINDOWS //In windows, related issue: https://github.com/dotnet/maui/issues/27946 
@@ -1060,7 +1080,7 @@ public class CollectionView_HeaderFooterFeatureTests : _GalleryUITest
 	{
 		ApplyOptions(FooterTemplateGrid, ItemTemplateBasic);
 		App.WaitForElementTillPageNavigationSettled("FooterTemplateLabel");
-		App.WaitForElementTillPageNavigationSettled("Apple");
+		App.WaitForElementTillPageNavigationSettled(BasicItemTemplateApple);
 	}
 
 #if TEST_FAILS_ON_WINDOWS //In windows, related issue: https://github.com/dotnet/maui/issues/27946 
