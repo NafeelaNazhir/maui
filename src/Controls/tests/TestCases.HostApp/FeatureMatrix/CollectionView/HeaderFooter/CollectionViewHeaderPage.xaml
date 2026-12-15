@@ -9,27 +9,23 @@
         <ToolbarItem Text="Options"
                      Clicked="NavigateToOptionsPage_Clicked"
                      AutomationId="Options"/>
+        <ToolbarItem Text="Clear Items"
+                     Clicked="ClearItems_Clicked"
+                     AutomationId="ClearHeaderFooterItems" />
     </ContentPage.ToolbarItems>
-    <Grid RowDefinitions="*,Auto">
-        <local:CollectionView2
-                x:Name="collectionView"
-                ItemsSource="{Binding ItemsSource}"
-                EmptyView="{Binding EmptyView}"
-                Header="{Binding Header}"
-                Footer="{Binding Footer}"
-                EmptyViewTemplate="{Binding EmptyViewTemplate}"
-                HeaderTemplate="{Binding HeaderTemplate}"
-                FooterTemplate="{Binding FooterTemplate}"
-                GroupHeaderTemplate="{Binding GroupHeaderTemplate}"
-                GroupFooterTemplate="{Binding GroupFooterTemplate}"
-                ItemTemplate="{Binding ItemTemplate}"
-                ItemsLayout="{Binding ItemsLayout}"
-                IsGrouped="{Binding IsGrouped}"
-                AutomationId="CollectionViewControl">
-        </local:CollectionView2>
-        <Button Grid.Row="1"
-                Text="Clear Items"
-                Clicked="ClearItems_Clicked"
-                AutomationId="ClearHeaderFooterItems" />
-    </Grid>
+    <local:CollectionView2
+            x:Name="collectionView"
+            ItemsSource="{Binding ItemsSource}"
+            EmptyView="{Binding EmptyView}"
+            Header="{Binding Header}"
+            Footer="{Binding Footer}"
+            EmptyViewTemplate="{Binding EmptyViewTemplate}"
+            HeaderTemplate="{Binding HeaderTemplate}"
+            FooterTemplate="{Binding FooterTemplate}"
+            GroupHeaderTemplate="{Binding GroupHeaderTemplate}"
+            GroupFooterTemplate="{Binding GroupFooterTemplate}"
+            ItemTemplate="{Binding ItemTemplate}"
+            ItemsLayout="{Binding ItemsLayout}"
+            IsGrouped="{Binding IsGrouped}"
+            AutomationId="CollectionViewControl" />
 </ContentPage>

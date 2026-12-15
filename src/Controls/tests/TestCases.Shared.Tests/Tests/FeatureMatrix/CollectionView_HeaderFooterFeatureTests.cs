@@ -115,11 +115,16 @@ public class CollectionView_HeaderFooterFeatureTests : _GalleryUITest
 		App.ScrollDown("CollectionViewControl", ScrollStrategy.Gesture, 0.9, 500);
 		App.WaitForElementTillPageNavigationSettled("Pepper");
 
-		App.WaitForElementTillPageNavigationSettled(ClearHeaderFooterItems);
-		App.Tap(ClearHeaderFooterItems);
+		App.WaitForElementTillPageNavigationSettled("Clear Items");
+		App.Tap("Clear Items");
 
 		App.WaitForNoElement("Pepper");
 		App.WaitForElementTillPageNavigationSettled(FooterViewLabel);
+
+		ApplyOptions(ItemsSourceObservableCollection25);
+		App.WaitForElementTillPageNavigationSettled("Apple");
+		App.ScrollDown("CollectionViewControl", ScrollStrategy.Gesture, 0.9, 500);
+		App.WaitForElementTillPageNavigationSettled("Pepper");
 	}
 
 	[Test]

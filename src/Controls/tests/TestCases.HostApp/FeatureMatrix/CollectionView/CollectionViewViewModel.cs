@@ -148,6 +148,7 @@ public class CollectionViewViewModel : INotifyPropertyChanged
 
 	public void ResetHeaderFooterProperties()
 	{
+		ResetObservableCollection25();
 		EmptyView = null;
 		EmptyViewTemplate = null;
 		Header = null;
@@ -807,9 +808,7 @@ public class CollectionViewViewModel : INotifyPropertyChanged
 		AddItems(_observableCollection, 7, "Fruits");
 		AddItems(_observableCollection, 7, "Vegetables");
 
-		_observableCollection25 = new ObservableCollection<CollectionViewTestItem>();
-		AddItems(_observableCollection25, 10, "Fruits");
-		AddItems(_observableCollection25, 10, "Vegetables");
+		ResetObservableCollection25();
 
 		_observableCollection5 = new ObservableCollection<CollectionViewTestItem>();
 		AddItems(_observableCollection5, 5, "Fruits");
@@ -881,6 +880,13 @@ public class CollectionViewViewModel : INotifyPropertyChanged
 		_emptyGroupedListModel = new List<Grouping<string, CollectionViewTestModelItem>>();
 		_emptyObservableCollection = new ObservableCollection<CollectionViewTestItem>();
 		_emptyObservableCollectionModel = new ObservableCollection<CollectionViewTestModelItem>();
+	}
+
+	private void ResetObservableCollection25()
+	{
+		_observableCollection25 = new ObservableCollection<CollectionViewTestItem>();
+		AddItems(_observableCollection25, 10, "Fruits");
+		AddItems(_observableCollection25, 10, "Vegetables");
 	}
 
 	private void AddItems(IList<CollectionViewTestItem> list, int count, string category)
