@@ -22,14 +22,14 @@ public class Bugzilla31114 : _IssuesUITest
 	{
 		for (int i = 0; i < 5; i++)
 		{
-			App.DragCoordinates(10, 500, 10, 200);
+			App.DragViewportCoordinates(10, 500, 10, 200);
 		}
 		App.Tap("btnLoad");
-		App.DragCoordinates(10, 500, 10, 200);
+		App.DragViewportCoordinates(10, 500, 10, 200);
 		App.WaitForElement("PIPE #1007");
 		App.WaitForElement("PIPE #1008");
 		App.WaitForElement("PIPE #1009");
-		App.DragCoordinates(10, 500, 10, 200);
+		App.DragViewportCoordinates(10, 500, 10, 200);
 		App.WaitForElement("PIPE #1010");
 		App.WaitForElement("PIPE #1011");
 		App.WaitForElement("PIPE #1012");

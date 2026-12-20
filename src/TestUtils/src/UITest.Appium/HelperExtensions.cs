@@ -1954,14 +1954,24 @@ namespace UITest.Appium
 		}
 
 		/// <summary>
-		/// Performs a continuous drag gesture between 2 points.
+		/// Performs a continuous drag gesture between 2 points from element bounds.
+		/// On WinCore these points are screen-relative; use <see cref="DragViewportCoordinates"/> for viewport-relative points.
 		/// </summary>
 		/// <param name="app">Represents the main gateway to interact with an app.</param>
 		/// <param name="fromX">The x coordinate to start dragging from.</param>
 		/// <param name="fromY">The y coordinate to start dragging from.</param>
 		/// <param name="toX">The x coordinate to drag to.</param>
 		/// <param name="toY">The y coordinate to drag to.</param>
-		public static void DragCoordinates(this IApp app, float fromX, float fromY, float toX, float toY)
+		public static void DragCoordinates(this IApp app, float fromX, float fromY, float toX, float toY) =>
+			DragCoordinates(app, fromX, fromY, toX, toY, viewportRelative: false);
+
+		/// <summary>
+		/// Performs a continuous drag gesture between two points relative to the viewport.
+		/// </summary>
+		public static void DragViewportCoordinates(this IApp app, float fromX, float fromY, float toX, float toY) =>
+			DragCoordinates(app, fromX, fromY, toX, toY, viewportRelative: true);
+
+		static void DragCoordinates(IApp app, float fromX, float fromY, float toX, float toY, bool viewportRelative)
 		{
 			app.CommandExecutor.Execute("dragCoordinates", new Dictionary<string, object>
 			{
@@ -1969,6 +1979,7 @@ namespace UITest.Appium
 				{ "fromY", fromY },
 				{ "toX", toX },
 				{ "toY", toY },
+				{ "viewportRelative", viewportRelative },
 			});
 		}
 
@@ -2616,7 +2627,7 @@ namespace UITest.Appium
 
 			if (usingSwipe)
 			{
-				app.DragCoordinates(5, 500, 800, 500);
+				app.DragViewportCoordinates(5, 500, 800, 500);
 			}
 			else
 			{

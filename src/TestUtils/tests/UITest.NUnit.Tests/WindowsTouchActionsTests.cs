@@ -34,9 +34,12 @@ public class WindowsTouchActionsTests
 			Is.EqualTo(new[] { "pointerMove", "pointerDown", "pointerUp" }));
 	}
 
-	[TestCase("Wincore", 100, 150)]
-	[TestCase("Windows", 300, 250)]
-	public void CoordinateDragUsesTheDriversViewportOrigin(string automationName, int expectedX, int expectedY)
+	[TestCase("Wincore", false, 100, 150, 150, 190)]
+	[TestCase("Wincore", true, 10, 500, 10, 200)]
+	[TestCase("Windows", false, 300, 250, 350, 290)]
+	[TestCase("Windows", true, 10, 500, 10, 200)]
+	public void CoordinateDragUsesTheDriversViewportOrigin(string automationName, bool viewportRelative,
+		int expectedFromX, int expectedFromY, int expectedToX, int expectedToY)
 	{
 		var config = new Config();
 		config.SetProperty("TestDevice", TestDevice.Windows);
@@ -44,17 +47,20 @@ public class WindowsTouchActionsTests
 		using var driver = new RecordingWindowsDriver();
 		using var app = new RecordingApp(driver, config);
 
-		app.DragCoordinates(300, 250, 350, 290);
+		if (viewportRelative)
+			app.DragViewportCoordinates(10, 500, 10, 200);
+		else
+			app.DragCoordinates(300, 250, 350, 290);
 
 		var actions = driver.Actions[0].GetProperty("actions");
 		Assert.That(actions.EnumerateArray().Select(action => action.GetProperty("type").GetString()),
 			Is.EqualTo(new[] { "pointerMove", "pointerDown", "pointerMove", "pointerUp" }));
 		Assert.That(actions[0].GetProperty("origin").GetString(), Is.EqualTo("viewport"));
-		Assert.That(actions[0].GetProperty("x").GetInt32(), Is.EqualTo(expectedX));
-		Assert.That(actions[0].GetProperty("y").GetInt32(), Is.EqualTo(expectedY));
+		Assert.That(actions[0].GetProperty("x").GetInt32(), Is.EqualTo(expectedFromX));
+		Assert.That(actions[0].GetProperty("y").GetInt32(), Is.EqualTo(expectedFromY));
 		Assert.That(actions[2].GetProperty("origin").GetString(), Is.EqualTo("viewport"));
-		Assert.That(actions[2].GetProperty("x").GetInt32(), Is.EqualTo(expectedX + 50));
-		Assert.That(actions[2].GetProperty("y").GetInt32(), Is.EqualTo(expectedY + 40));
+		Assert.That(actions[2].GetProperty("x").GetInt32(), Is.EqualTo(expectedToX));
+		Assert.That(actions[2].GetProperty("y").GetInt32(), Is.EqualTo(expectedToY));
 	}
 
 	[TestCase("scrollDown", 0, 120, ScrollStrategy.Auto, 0.6)]

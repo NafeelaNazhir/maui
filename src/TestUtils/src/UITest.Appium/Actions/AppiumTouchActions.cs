@@ -430,11 +430,13 @@ namespace UITest.Appium
 
 			if (fromX is not null && fromY is not null && toX is not null && toY is not null)
 			{
+				bool viewportRelative = parameters.TryGetValue("viewportRelative", out var value) && (bool)value;
 				DragCoordinates(
 					Convert.ToDouble(fromX),
 					Convert.ToDouble(fromY),
 					Convert.ToDouble(toX),
-					Convert.ToDouble(toY));
+					Convert.ToDouble(toY),
+					viewportRelative);
 
 				return CommandResponse.SuccessEmptyResponse;
 			}
@@ -466,10 +468,10 @@ namespace UITest.Appium
 			return new PointF(x, y);
 		}
 
-		void DragCoordinates(double fromX, double fromY, double toX, double toY)
+		void DragCoordinates(double fromX, double fromY, double toX, double toY, bool viewportRelative)
 		{
 			// WinCore reports element bounds in screen coordinates, but viewport moves are relative to the window.
-			var origin = _appiumApp.UsesWinCore ? _appiumApp.Driver.Manage().Window.Position : Point.Empty;
+			var origin = _appiumApp.UsesWinCore && !viewportRelative ? _appiumApp.Driver.Manage().Window.Position : Point.Empty;
 			var (touchDevice, button) = CreateSinglePointer(_appiumApp);
 			var dragSequence = new ActionSequence(touchDevice, 0);
 			dragSequence.AddAction(touchDevice.CreatePointerMove(CoordinateOrigin.Viewport, (int)fromX - origin.X, (int)fromY - origin.Y, TimeSpan.Zero));
