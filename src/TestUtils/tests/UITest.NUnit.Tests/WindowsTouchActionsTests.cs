@@ -34,6 +34,29 @@ public class WindowsTouchActionsTests
 			Is.EqualTo(new[] { "pointerMove", "pointerDown", "pointerUp" }));
 	}
 
+	[TestCase("Wincore", 100, 150)]
+	[TestCase("Windows", 300, 250)]
+	public void CoordinateDragUsesTheDriversViewportOrigin(string automationName, int expectedX, int expectedY)
+	{
+		var config = new Config();
+		config.SetProperty("TestDevice", TestDevice.Windows);
+		config.SetProperty("AutomationName", automationName);
+		using var driver = new RecordingWindowsDriver();
+		using var app = new RecordingApp(driver, config);
+
+		app.DragCoordinates(300, 250, 350, 290);
+
+		var actions = driver.Actions[0].GetProperty("actions");
+		Assert.That(actions.EnumerateArray().Select(action => action.GetProperty("type").GetString()),
+			Is.EqualTo(new[] { "pointerMove", "pointerDown", "pointerMove", "pointerUp" }));
+		Assert.That(actions[0].GetProperty("origin").GetString(), Is.EqualTo("viewport"));
+		Assert.That(actions[0].GetProperty("x").GetInt32(), Is.EqualTo(expectedX));
+		Assert.That(actions[0].GetProperty("y").GetInt32(), Is.EqualTo(expectedY));
+		Assert.That(actions[2].GetProperty("origin").GetString(), Is.EqualTo("viewport"));
+		Assert.That(actions[2].GetProperty("x").GetInt32(), Is.EqualTo(expectedX + 50));
+		Assert.That(actions[2].GetProperty("y").GetInt32(), Is.EqualTo(expectedY + 40));
+	}
+
 	[TestCase("scrollDown", 0, 120, ScrollStrategy.Auto, 0.6)]
 	[TestCase("scrollUp", 0, -120, ScrollStrategy.Auto, 0.6)]
 	[TestCase("scrollRight", 120, 0, ScrollStrategy.Auto, 0.6)]
@@ -251,6 +274,8 @@ public class WindowsTouchActionsTests
 			object value = null;
 			if (driverCommandToExecute == DriverCommand.NewSession)
 				value = new Dictionary<string, object> { ["platformName"] = "Windows" };
+			else if (driverCommandToExecute == DriverCommand.GetWindowRect)
+				value = new Dictionary<string, object> { ["x"] = 200L, ["y"] = 100L, ["width"] = 1024L, ["height"] = 768L };
 			else if (driverCommandToExecute == DriverCommand.GetElementRect)
 			{
 				RectReads++;

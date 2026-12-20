@@ -468,11 +468,13 @@ namespace UITest.Appium
 
 		void DragCoordinates(double fromX, double fromY, double toX, double toY)
 		{
+			// WinCore reports element bounds in screen coordinates, but viewport moves are relative to the window.
+			var origin = _appiumApp.UsesWinCore ? _appiumApp.Driver.Manage().Window.Position : Point.Empty;
 			var (touchDevice, button) = CreateSinglePointer(_appiumApp);
 			var dragSequence = new ActionSequence(touchDevice, 0);
-			dragSequence.AddAction(touchDevice.CreatePointerMove(CoordinateOrigin.Viewport, (int)fromX, (int)fromY, TimeSpan.Zero));
+			dragSequence.AddAction(touchDevice.CreatePointerMove(CoordinateOrigin.Viewport, (int)fromX - origin.X, (int)fromY - origin.Y, TimeSpan.Zero));
 			dragSequence.AddAction(touchDevice.CreatePointerDown(button));
-			dragSequence.AddAction(touchDevice.CreatePointerMove(CoordinateOrigin.Viewport, (int)toX, (int)toY, TimeSpan.FromMilliseconds(250)));
+			dragSequence.AddAction(touchDevice.CreatePointerMove(CoordinateOrigin.Viewport, (int)toX - origin.X, (int)toY - origin.Y, TimeSpan.FromMilliseconds(250)));
 			dragSequence.AddAction(touchDevice.CreatePointerUp(button));
 			_appiumApp.Driver.PerformActions([dragSequence]);
 		}
