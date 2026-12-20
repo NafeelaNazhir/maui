@@ -1,3 +1,4 @@
+using System.Text.Json;
 using NUnit.Framework;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Appium;
@@ -10,6 +11,104 @@ namespace UITest.NUnit.Tests;
 
 public class WindowsTouchActionsTests
 {
+	[TestCase("Wincore", "mouse")]
+	[TestCase("Windows", "touch")]
+	public void CoordinateTapUsesInputSupportedByTheDriver(string automationName, string pointerType)
+	{
+		var config = new Config();
+		config.SetProperty("TestDevice", TestDevice.Windows);
+		config.SetProperty("AutomationName", automationName);
+		using var driver = new RecordingWindowsDriver();
+		using var app = new RecordingApp(driver, config);
+
+		var result = new AppiumTouchActions(app).Execute("tapCoordinates", new Dictionary<string, object>
+		{
+			["x"] = 20,
+			["y"] = 30,
+		});
+
+		Assert.That(result.Result, Is.EqualTo(CommandResponseResult.Success));
+		var sequence = driver.Actions[0];
+		Assert.That(sequence.GetProperty("parameters").GetProperty("pointerType").GetString(), Is.EqualTo(pointerType));
+		Assert.That(sequence.GetProperty("actions").EnumerateArray().Select(action => action.GetProperty("type").GetString()),
+			Is.EqualTo(new[] { "pointerMove", "pointerDown", "pointerUp" }));
+	}
+
+	[TestCase("scrollDown", 0, 120, 42)]
+	[TestCase("scrollUp", 0, -120, 31)]
+	[TestCase("scrollRight", 120, 0, 40)]
+	[TestCase("scrollLeft", -120, 0, 40)]
+	public void WinCoreScrollUsesWheelOverTheTarget(string command, int deltaX, int deltaY, int originY)
+	{
+		var config = new Config();
+		config.SetProperty("TestDevice", TestDevice.Windows);
+		config.SetProperty("AutomationName", "Wincore");
+		using var driver = new RecordingWindowsDriver();
+		using var app = new RecordingApp(driver, config);
+
+		var result = new AppiumScrollActions(app).Execute(command, new Dictionary<string, object>
+		{
+			["element"] = new AppiumElement(driver, "target"),
+			["strategy"] = ScrollStrategy.Auto,
+			["swipePercentage"] = 0.6,
+			["swipeSpeed"] = 500,
+			["withInertia"] = true,
+		});
+
+		Assert.That(result.Result, Is.EqualTo(CommandResponseResult.Success));
+		var sequence = driver.Actions[0];
+		Assert.That(sequence.GetProperty("type").GetString(), Is.EqualTo("wheel"));
+		var scroll = sequence.GetProperty("actions")[0];
+		Assert.That(scroll.GetProperty("origin").GetString(), Is.EqualTo("viewport"));
+		Assert.That(scroll.GetProperty("y").GetInt32(), Is.EqualTo(originY));
+		Assert.That(scroll.GetProperty("deltaX").GetInt32(), Is.EqualTo(deltaX));
+		Assert.That(scroll.GetProperty("deltaY").GetInt32(), Is.EqualTo(deltaY));
+	}
+
+	[Test]
+	public void WinCoreContextMenuUsesRightClickRatherThanLongPress()
+	{
+		var config = new Config();
+		config.SetProperty("TestDevice", TestDevice.Windows);
+		config.SetProperty("AutomationName", "Wincore");
+		using var driver = new RecordingWindowsDriver();
+		using var app = new RecordingApp(driver, config);
+
+		var result = new AppiumWindowsContextMenuActions(app).Execute("activateContextMenu", new Dictionary<string, object>
+		{
+			["element"] = new AppiumElement(driver, "target"),
+		});
+
+		Assert.That(result.Result, Is.EqualTo(CommandResponseResult.Success));
+		var sequence = driver.Actions[0];
+		Assert.That(sequence.GetProperty("parameters").GetProperty("pointerType").GetString(), Is.EqualTo("mouse"));
+		Assert.That(sequence.GetProperty("actions")[1].GetProperty("button").GetInt32(), Is.EqualTo(2));
+	}
+
+	[TestCase(1)]
+	[TestCase(2)]
+	public void WinCoreClearUsesTheInnerEditorOnlyWhenUnambiguous(int editorCount)
+	{
+		var config = new Config();
+		config.SetProperty("TestDevice", TestDevice.Windows);
+		config.SetProperty("AutomationName", "Wincore");
+		using var driver = new RecordingWindowsDriver { EditorCount = editorCount };
+		using var app = new RecordingApp(driver, config);
+		var actions = new AppiumTextActions(app);
+		var parameters = new Dictionary<string, object> { ["element"] = new AppiumElement(driver, "target") };
+
+		if (editorCount == 1)
+		{
+			Assert.That(actions.Execute("clear", parameters).Result, Is.EqualTo(CommandResponseResult.Success));
+			Assert.That(driver.ClearedElements, Is.EqualTo(new[] { "target", "editor0" }));
+		}
+		else
+		{
+			Assert.That(() => actions.Execute("clear", parameters), Throws.TypeOf<UnknownErrorException>());
+			Assert.That(driver.ClearedElements, Is.EqualTo(new[] { "target" }));
+		}
+	}
+
 	[TestCase("tap", "Wincore", 5)]
 	[TestCase("click", "Wincore", 5)]
 	[TestCase("tap", "Windows", 0)]
@@ -82,7 +181,10 @@ public class WindowsTouchActionsTests
 		public int RectReads { get; private set; }
 		public int Clicks { get; private set; }
 		public bool NativeHit { get; set; }
+		public int EditorCount { get; init; }
 		public List<(string Using, string Value)> Queries { get; } = new();
+		public List<string> ClearedElements { get; } = new();
+		public JsonElement Actions { get; private set; }
 
 		protected override Task<Response> ExecuteAsync(string driverCommandToExecute, Dictionary<string, object> parameters) =>
 			Task.FromResult(Execute(driverCommandToExecute, parameters));
@@ -99,6 +201,24 @@ public class WindowsTouchActionsTests
 			}
 			else if (driverCommandToExecute == DriverCommand.ClickElement)
 				Clicks++;
+			else if (driverCommandToExecute == DriverCommand.Actions)
+				Actions = JsonSerializer.SerializeToElement(parameters["actions"]);
+			else if (driverCommandToExecute == DriverCommand.ClearElement)
+			{
+				var id = (string)parameters["id"];
+				ClearedElements.Add(id);
+				if (id == "target")
+					throw new UnknownErrorException("PatternNotSupported: Element does not support ValuePattern.");
+			}
+			else if (driverCommandToExecute == DriverCommand.FindChildElements)
+			{
+				Assert.That(parameters["id"], Is.EqualTo("target"));
+				Assert.That(parameters["using"], Is.EqualTo("xpath"));
+				Assert.That(parameters["value"], Is.EqualTo(".//*[@ClassName='TextBox']"));
+				value = Enumerable.Range(0, EditorCount)
+					.Select(i => new Dictionary<string, object> { ["element-6066-11e4-a52e-4f735466cecf"] = $"editor{i}" })
+					.ToArray();
+			}
 			else if (driverCommandToExecute == DriverCommand.FindElements)
 			{
 				var strategy = (string)parameters["using"];
