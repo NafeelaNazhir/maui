@@ -63,11 +63,12 @@ Run the Node provisioning regression checks with
 - iOS Simulator configured
 
 On Catalyst CI agents where setup leaves Notification Center responsive
-(`MAUI_DISMISS_CATALYST_TIPS_ALERT=true`), the harness checks for the macOS
-screenshot Tips alert at startup. A snapshot mismatch can trigger one more
-check; the harness recaptures only after verifying that the tip disappeared.
-The same baseline and comparison settings still apply. Search the Catalyst job
-log for `Catalyst Tips cleanup:` to see the outcome.
+(`MAUI_DISMISS_CATALYST_TIPS_ALERT=true`), the harness checks for visible
+Notification Center windows (such as the screenshot Tips banner) with a
+CoreGraphics window probe before each Mac snapshot. If a banner is visible, it
+terminates Notification Center (at most three times per test run) and verifies
+that the window is gone. It never opens another Appium session. Search the
+Catalyst job log for `Catalyst Tips cleanup:` to see each outcome.
 
 ## Android Shell Handler and Renderer Lanes
 
