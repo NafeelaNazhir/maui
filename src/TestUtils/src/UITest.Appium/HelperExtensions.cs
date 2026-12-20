@@ -707,6 +707,12 @@ namespace UITest.Appium
 		}
 
 		/// <summary>
+		/// Returns whether the configured driver can send pinch gestures.
+		/// </summary>
+		public static bool SupportsPinchToZoom(this IApp app) =>
+			app is not AppiumApp { UsesWinCore: true };
+
+		/// <summary>
 		/// Performs a pinch gestures on the matched element to zoom the view in. 
 		/// If multiple elements are matched, the first one will be used.
 		/// </summary>

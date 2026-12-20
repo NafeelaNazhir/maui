@@ -69,6 +69,28 @@ public class WindowsTouchActionsTests
 		Assert.That(scroll.GetProperty("deltaY").GetInt32(), Is.EqualTo(deltaY));
 	}
 
+	[TestCase("pinchToZoomIn")]
+	[TestCase("pinchToZoomInCoordinates")]
+	[TestCase("pinchToZoomOut")]
+	[TestCase("pinchToZoomOutCoordinates")]
+	public void WinCoreRejectsUnsupportedPinchBeforeSendingInput(string command)
+	{
+		var config = new Config();
+		config.SetProperty("TestDevice", TestDevice.Windows);
+		config.SetProperty("AutomationName", "Wincore");
+		using var driver = new RecordingWindowsDriver();
+		using var app = new RecordingApp(driver, config);
+
+		Assert.Throws<NotSupportedException>(() => app.CommandExecutor.Execute(command, new Dictionary<string, object>
+		{
+			["element"] = new AppiumElement(driver, "target"),
+			["x"] = 20,
+			["y"] = 30,
+			["duration"] = TimeSpan.FromSeconds(1),
+		}));
+		Assert.That(driver.Actions.ValueKind, Is.EqualTo(JsonValueKind.Undefined));
+	}
+
 	[Test]
 	public void WinCoreContextMenuUsesRightClickRatherThanLongPress()
 	{
