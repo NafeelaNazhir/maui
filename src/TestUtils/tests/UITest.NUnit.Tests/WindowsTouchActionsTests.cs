@@ -34,15 +34,15 @@ public class WindowsTouchActionsTests
 			Is.EqualTo(new[] { "pointerMove", "pointerDown", "pointerUp" }));
 	}
 
-	[TestCase("scrollDown", 0, 120, 42, ScrollStrategy.Auto)]
-	[TestCase("scrollUp", 0, -120, 31, ScrollStrategy.Auto)]
-	[TestCase("scrollRight", 120, 0, 40, ScrollStrategy.Auto)]
-	[TestCase("scrollLeft", -120, 0, 40, ScrollStrategy.Auto)]
-	[TestCase("scrollDown", 0, 120, 42, ScrollStrategy.Gesture)]
-	[TestCase("scrollUp", 0, -120, 31, ScrollStrategy.Gesture)]
-	[TestCase("scrollRight", 120, 0, 40, ScrollStrategy.Gesture)]
-	[TestCase("scrollLeft", -120, 0, 40, ScrollStrategy.Gesture)]
-	public void WinCoreScrollUsesWheelOverTheTarget(string command, int deltaX, int deltaY, int originY, ScrollStrategy strategy)
+	[TestCase("scrollDown", 0, 120, ScrollStrategy.Auto, 0.6)]
+	[TestCase("scrollUp", 0, -120, ScrollStrategy.Auto, 0.6)]
+	[TestCase("scrollRight", 120, 0, ScrollStrategy.Auto, 0.6)]
+	[TestCase("scrollLeft", -120, 0, ScrollStrategy.Auto, 0.6)]
+	[TestCase("scrollDown", 0, 120, ScrollStrategy.Gesture, 1.0)]
+	[TestCase("scrollUp", 0, -120, ScrollStrategy.Gesture, 0.6)]
+	[TestCase("scrollRight", 120, 0, ScrollStrategy.Gesture, 1.0)]
+	[TestCase("scrollLeft", -120, 0, ScrollStrategy.Gesture, 0.6)]
+	public void WinCoreScrollUsesWheelOverTheTarget(string command, int deltaX, int deltaY, ScrollStrategy strategy, double percentage)
 	{
 		var config = new Config();
 		config.SetProperty("TestDevice", TestDevice.Windows);
@@ -54,7 +54,7 @@ public class WindowsTouchActionsTests
 		{
 			["element"] = new AppiumElement(driver, "target"),
 			["strategy"] = strategy,
-			["swipePercentage"] = 0.6,
+			["swipePercentage"] = percentage,
 			["swipeSpeed"] = 500,
 			["withInertia"] = true,
 		});
@@ -63,10 +63,41 @@ public class WindowsTouchActionsTests
 		var sequence = driver.Actions[0];
 		Assert.That(sequence.GetProperty("type").GetString(), Is.EqualTo("wheel"));
 		var scroll = sequence.GetProperty("actions")[0];
-		Assert.That(scroll.GetProperty("origin").GetString(), Is.EqualTo("viewport"));
-		Assert.That(scroll.GetProperty("y").GetInt32(), Is.EqualTo(originY));
+		Assert.That(scroll.GetProperty("origin").GetProperty("element-6066-11e4-a52e-4f735466cecf").GetString(), Is.EqualTo("target"));
+		Assert.That(scroll.GetProperty("x").GetInt32(), Is.Zero);
+		Assert.That(scroll.GetProperty("y").GetInt32(), Is.Zero);
 		Assert.That(scroll.GetProperty("deltaX").GetInt32(), Is.EqualTo(deltaX));
 		Assert.That(scroll.GetProperty("deltaY").GetInt32(), Is.EqualTo(deltaY));
+	}
+
+	[TestCase("swipeLeftToRight", -18, 30)]
+	[TestCase("swipeRightToLeft", 12, -30)]
+	public void WinCoreSwipeStartsAtTheTargetAndMovesWithThePointer(string command, int startX, int displacement)
+	{
+		var config = new Config();
+		config.SetProperty("TestDevice", TestDevice.Windows);
+		config.SetProperty("AutomationName", "Wincore");
+		using var driver = new RecordingWindowsDriver();
+		using var app = new RecordingApp(driver, config);
+
+		var result = new AppiumSwipeActions(app).Execute(command, new Dictionary<string, object>
+		{
+			["element"] = new AppiumElement(driver, "target"),
+			["swipePercentage"] = 0.8,
+			["swipeSpeed"] = 500,
+			["withInertia"] = true,
+		});
+
+		Assert.That(result.Result, Is.EqualTo(CommandResponseResult.Success));
+		var sequence = driver.Actions[0];
+		Assert.That(sequence.GetProperty("parameters").GetProperty("pointerType").GetString(), Is.EqualTo("mouse"));
+		var actions = sequence.GetProperty("actions");
+		Assert.That(actions.EnumerateArray().Select(action => action.GetProperty("type").GetString()),
+			Is.EqualTo(new[] { "pointerMove", "pointerDown", "pointerMove", "pointerUp" }));
+		Assert.That(actions[0].GetProperty("origin").GetProperty("element-6066-11e4-a52e-4f735466cecf").GetString(), Is.EqualTo("target"));
+		Assert.That(actions[0].GetProperty("x").GetInt32(), Is.EqualTo(startX));
+		Assert.That(actions[2].GetProperty("origin").GetString(), Is.EqualTo("pointer"));
+		Assert.That(actions[2].GetProperty("x").GetInt32(), Is.EqualTo(displacement));
 	}
 
 	[TestCase("pinchToZoomIn")]

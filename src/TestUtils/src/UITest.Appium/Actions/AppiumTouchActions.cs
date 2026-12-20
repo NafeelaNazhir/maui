@@ -383,7 +383,8 @@ namespace UITest.Appium
 
 				if (_appiumApp.UsesWinCore)
 				{
-					AppiumScrollActions.ScrollWinCoreWheel(_appiumApp.Driver, x, (int)startY, 0, (int)(startY - endY));
+					var origin = new WheelInputDevice.ScrollOrigin { Viewport = true, XOffset = x, YOffset = (int)startY };
+					AppiumScrollActions.ScrollWinCoreWheel(_appiumApp.Driver, origin, 0, (int)(startY - endY));
 					continue;
 				}
 
