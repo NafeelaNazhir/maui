@@ -156,7 +156,7 @@
             <_AppiumNodeArchitecture>$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</_AppiumNodeArchitecture>
             <_AppiumNodeSha256 Condition="'$(_AppiumNodeArchitecture)' == 'x64'">$(AppiumWindowsNodeX64Sha256)</_AppiumNodeSha256>
             <_AppiumNodeSha256 Condition="'$(_AppiumNodeArchitecture)' == 'arm64'">$(AppiumWindowsNodeArm64Sha256)</_AppiumNodeSha256>
-            <_AppiumNodeRoot>$(ArtifactsDir)tools/node/</_AppiumNodeRoot>
+            <_AppiumNodeRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(ArtifactsDir)', 'tools', 'node'))</_AppiumNodeRoot>
             <_AppiumNodeName>node-v$(AppiumWindowsNodeVersion)-win-$(_AppiumNodeArchitecture)</_AppiumNodeName>
             <_AppiumNodeDirectory>$(_AppiumNodeRoot)$(_AppiumNodeName)</_AppiumNodeDirectory>
             <_AppiumNodeArchive>$(_AppiumNodeRoot)$(_AppiumNodeName).zip</_AppiumNodeArchive>

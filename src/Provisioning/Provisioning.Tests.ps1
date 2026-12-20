@@ -3,7 +3,13 @@ BeforeAll {
     $script:originalPath = $env:PATH
     $script:architecture = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
     [xml] $script:project = Get-Content (Join-Path $PSScriptRoot 'Provisioning.csproj') -Raw
-    $script:nodeTarget = $project.SelectSingleNode("/Project/Target[@Name='ProvisionAppiumNode']").OuterXml
+    $target = $project.SelectSingleNode("/Project/Target[@Name='ProvisionAppiumNode']")
+    $download = $target.SelectSingleNode('DownloadFile')
+    $unexpectedDownload = $project.CreateElement('Error')
+    $unexpectedDownload.SetAttribute('Condition', $download.GetAttribute('Condition'))
+    $unexpectedDownload.SetAttribute('Text', 'The Node archive was not found at the expected location.')
+    $null = $target.ReplaceChild($unexpectedDownload, $download)
+    $script:nodeTarget = $target.OuterXml
 
     function Invoke-NodeProvisioning {
         param(
@@ -11,6 +17,7 @@ BeforeAll {
             [string] $NpmVersion = '9.6.7',
             [int] $ToolExitCode = 0,
             [bool] $Windows = $true,
+            [switch] $NoTrailingSeparator,
             [switch] $CorruptArchive,
             [switch] $MissingNpm
         )
@@ -57,11 +64,12 @@ BeforeAll {
         }
         $escape = { param($value) [Security.SecurityElement]::Escape([string] $value) }
         $testProject = Join-Path $root 'provision.proj'
+        $artifactsDir = if ($NoTrailingSeparator) { $artifacts } else { "$artifacts/" }
         @"
 <Project>
   <PropertyGroup>
     <IsWindows>$Windows</IsWindows>
-    <ArtifactsDir>$(& $escape $artifacts)/</ArtifactsDir>
+    <ArtifactsDir>$(& $escape $artifactsDir)</ArtifactsDir>
     <AppiumWindowsNodeVersion>24.0.0</AppiumWindowsNodeVersion>
     <AppiumWindowsNodeX64Sha256>$hash</AppiumWindowsNodeX64Sha256>
     <AppiumWindowsNodeArm64Sha256>$hash</AppiumWindowsNodeArm64Sha256>
@@ -96,8 +104,12 @@ BeforeAll {
 }
 
 Describe 'Windows Appium Node provisioning' {
-    It 'bootstraps the old CI runtime and preserves the full PATH for child processes' {
-        $result = Invoke-NodeProvisioning
+    It 'bootstraps the old CI runtime and preserves PATH (no trailing separator: <WithoutSeparator>)' -TestCases @(
+        @{ WithoutSeparator = $false }
+        @{ WithoutSeparator = $true }
+    ) {
+        param($WithoutSeparator)
+        $result = Invoke-NodeProvisioning -NoTrailingSeparator:$WithoutSeparator
         $result.ExitCode | Should -Be 0 -Because $result.Output
         $result.NodeExists | Should -BeTrue
         $result.Path | Should -BeExactly $result.ExpectedPath
