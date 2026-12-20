@@ -34,11 +34,15 @@ public class WindowsTouchActionsTests
 			Is.EqualTo(new[] { "pointerMove", "pointerDown", "pointerUp" }));
 	}
 
-	[TestCase("scrollDown", 0, 120, 42)]
-	[TestCase("scrollUp", 0, -120, 31)]
-	[TestCase("scrollRight", 120, 0, 40)]
-	[TestCase("scrollLeft", -120, 0, 40)]
-	public void WinCoreScrollUsesWheelOverTheTarget(string command, int deltaX, int deltaY, int originY)
+	[TestCase("scrollDown", 0, 120, 42, ScrollStrategy.Auto)]
+	[TestCase("scrollUp", 0, -120, 31, ScrollStrategy.Auto)]
+	[TestCase("scrollRight", 120, 0, 40, ScrollStrategy.Auto)]
+	[TestCase("scrollLeft", -120, 0, 40, ScrollStrategy.Auto)]
+	[TestCase("scrollDown", 0, 120, 42, ScrollStrategy.Gesture)]
+	[TestCase("scrollUp", 0, -120, 31, ScrollStrategy.Gesture)]
+	[TestCase("scrollRight", 120, 0, 40, ScrollStrategy.Gesture)]
+	[TestCase("scrollLeft", -120, 0, 40, ScrollStrategy.Gesture)]
+	public void WinCoreScrollUsesWheelOverTheTarget(string command, int deltaX, int deltaY, int originY, ScrollStrategy strategy)
 	{
 		var config = new Config();
 		config.SetProperty("TestDevice", TestDevice.Windows);
@@ -49,7 +53,7 @@ public class WindowsTouchActionsTests
 		var result = new AppiumScrollActions(app).Execute(command, new Dictionary<string, object>
 		{
 			["element"] = new AppiumElement(driver, "target"),
-			["strategy"] = ScrollStrategy.Auto,
+			["strategy"] = strategy,
 			["swipePercentage"] = 0.6,
 			["swipeSpeed"] = 500,
 			["withInertia"] = true,

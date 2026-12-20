@@ -327,7 +327,7 @@ namespace UITest.Appium
 			int swipeSpeed,
 			string? elementId)
 		{
-			if (_appiumApp.UsesWinCore && strategy != ScrollStrategy.Gesture)
+			if (_appiumApp.UsesWinCore)
 			{
 				// A mouse drag doesn't pan standard WinUI scroll viewers.
 				ScrollWinCoreWheel(driver, startX, startY, startX - endX, startY - endY);
