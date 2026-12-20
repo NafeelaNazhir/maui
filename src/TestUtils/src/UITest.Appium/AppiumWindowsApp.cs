@@ -50,7 +50,7 @@ namespace UITest.Appium
 			return Query.ByAccessibilityId(id);
 		}
 
-		private static AppiumOptions GetOptions(IConfig config)
+		internal static AppiumOptions GetOptions(IConfig config)
 		{
 			config.SetProperty("PlatformName", "Windows");
 			config.SetProperty("AutomationName", "Wincore");
@@ -58,6 +58,8 @@ namespace UITest.Appium
 
 			var options = new AppiumOptions();
 			SetGeneralAppiumOptions(config, options);
+			// WinCore otherwise teleports timed moves, including drags that need intermediate pointer events.
+			options.AddAdditionalAppiumOption("smoothPointerMove", "linear");
 			options.AddAdditionalAppiumOption("ms:waitForAppLaunch", 50);
 			var args = config.GetProperty<Dictionary<string, string>>("TestConfigurationArgs");
 			if (args is { Count: > 0 })

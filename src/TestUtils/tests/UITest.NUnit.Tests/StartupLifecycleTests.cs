@@ -214,6 +214,16 @@ public class StartupLifecycleTests
 		Assert.That(driver.Calls.Select(call => call.Arguments), Has.All.Empty);
 	}
 
+	[Test]
+	public void WinCoreSessionInterpolatesTimedPointerMoves()
+	{
+		var config = CreateConfig();
+
+		var capabilities = AppiumWindowsApp.GetOptions(config).ToCapabilities();
+
+		Assert.That(capabilities.GetCapability("appium:smoothPointerMove"), Is.EqualTo("linear"));
+	}
+
 	[TestCase(@"C:\MAUI test output\Controls.TestCases.HostApp.exe", "Controls.TestCases.HostApp.exe")]
 	[TestCase(@"C:\MAUI test output\Custom Host.EXE", "Custom Host.EXE")]
 	[TestCase("Microsoft.Maui.Controls", "com.microsoft.maui.uitests.exe")]
