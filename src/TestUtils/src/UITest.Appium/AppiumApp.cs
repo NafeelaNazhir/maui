@@ -44,16 +44,14 @@ namespace UITest.Appium
 
 		public FileInfo Screenshot(string fileName)
 		{
-			Screenshot screenshot = _driver.GetScreenshot();
-			screenshot.SaveAsFile(fileName);
+			File.WriteAllBytes(fileName, Screenshot());
 			var file = new FileInfo(fileName);
 			return file;
 		}
 
 		public byte[] Screenshot()
 		{
-			Screenshot screenshot = _driver.GetScreenshot();
-			return screenshot.AsByteArray;
+			return UsesWinCore ? WindowsScreenshot.Capture(_driver) : _driver.GetScreenshot().AsByteArray;
 		}
 
 		public IEnumerable<string> GetLogTypes()

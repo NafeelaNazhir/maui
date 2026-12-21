@@ -1,4 +1,6 @@
+using System.Drawing;
 using System.Text.Json;
+using ImageMagick;
 using NUnit.Framework;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Appium;
@@ -262,6 +264,59 @@ public class WindowsTouchActionsTests
 		Assert.That(driver.Queries.Select(query => query.Using), Is.EqualTo(new[] { "accessibility id", "xpath" }));
 	}
 
+	[TestCase(TestDevice.Windows, "Windows")]
+	[TestCase(TestDevice.Android, "Wincore")]
+	public void OtherDriversKeepTheirOriginalScreenshotBytes(TestDevice device, string automationName)
+	{
+		var config = new Config();
+		config.SetProperty("TestDevice", device);
+		config.SetProperty("AutomationName", automationName);
+		using var driver = new RecordingWindowsDriver();
+		using var app = new RecordingApp(driver, config);
+		var path = Path.GetTempFileName();
+
+		try
+		{
+			Assert.That(app.Screenshot(), Is.EqualTo(driver.ScreenshotBytes));
+			app.Screenshot(path);
+			Assert.That(File.ReadAllBytes(path), Is.EqualTo(driver.ScreenshotBytes));
+		}
+		finally
+		{
+			File.Delete(path);
+		}
+	}
+
+	[Test]
+	public void WinCoreScreenshotUsesTheDriversCaptureOrigin()
+	{
+		using var image = new MagickImage(MagickColors.White, 1024, 768);
+		using var driver = new RecordingWindowsDriver { ScreenshotBytes = image.ToByteArray(MagickFormat.Png) };
+
+		var screenshot = WindowsScreenshot.Capture(driver, _ => new Rectangle(207, 100, 1010, 761));
+
+		using var actual = new MagickImage(screenshot);
+		Assert.That((actual.Width, actual.Height), Is.EqualTo((1010u, 761u)));
+	}
+
+	[TestCase(1, 0, 0)]
+	[TestCase(0, 1, 0)]
+	[TestCase(0, 0, 1)]
+	public void WinCoreScreenshotRejectsMovingOrResizingWindows(int move, int resize, int frameChange)
+	{
+		using var image = new MagickImage(MagickColors.White, 1024, 768);
+		using var driver = new RecordingWindowsDriver { ScreenshotBytes = image.ToByteArray(MagickFormat.Png) };
+		bool captured = false;
+		driver.ScreenshotTaken = () =>
+		{
+			captured = true;
+			driver.WindowBounds = new Rectangle(200 + move, 100, 1024 + resize, 768);
+		};
+
+		Assert.Throws<InvalidOperationException>(() => WindowsScreenshot.Capture(driver,
+			_ => new Rectangle(207, 100, 1010 - (captured ? frameChange : 0), 761)));
+	}
+
 	sealed class RecordingApp(AppiumDriver driver, IConfig config) : AppiumApp(driver, config)
 	{
 		public override ApplicationState AppState => ApplicationState.Running;
@@ -276,6 +331,9 @@ public class WindowsTouchActionsTests
 		public List<(string Using, string Value)> Queries { get; } = new();
 		public List<string> ClearedElements { get; } = new();
 		public JsonElement Actions { get; private set; }
+		public byte[] ScreenshotBytes { get; init; } = [1, 2, 3];
+		public Rectangle WindowBounds { get; set; } = new(200, 100, 1024, 768);
+		public Action ScreenshotTaken { get; set; }
 
 		protected override Task<Response> ExecuteAsync(string driverCommandToExecute, Dictionary<string, object> parameters) =>
 			Task.FromResult(Execute(driverCommandToExecute, parameters));
@@ -286,7 +344,15 @@ public class WindowsTouchActionsTests
 			if (driverCommandToExecute == DriverCommand.NewSession)
 				value = new Dictionary<string, object> { ["platformName"] = "Windows" };
 			else if (driverCommandToExecute == DriverCommand.GetWindowRect)
-				value = new Dictionary<string, object> { ["x"] = 200L, ["y"] = 100L, ["width"] = 1024L, ["height"] = 768L };
+				value = new Dictionary<string, object>
+				{
+					["x"] = (long)WindowBounds.X,
+					["y"] = (long)WindowBounds.Y,
+					["width"] = (long)WindowBounds.Width,
+					["height"] = (long)WindowBounds.Height
+				};
+			else if (driverCommandToExecute == DriverCommand.GetCurrentWindowHandle)
+				value = "0x0000abcd";
 			else if (driverCommandToExecute == DriverCommand.GetElementRect)
 			{
 				RectReads++;
@@ -296,6 +362,11 @@ public class WindowsTouchActionsTests
 				Clicks++;
 			else if (driverCommandToExecute == DriverCommand.Actions)
 				Actions = JsonSerializer.SerializeToElement(parameters["actions"]);
+			else if (driverCommandToExecute == DriverCommand.Screenshot)
+			{
+				value = Convert.ToBase64String(ScreenshotBytes);
+				ScreenshotTaken?.Invoke();
+			}
 			else if (driverCommandToExecute == DriverCommand.ClearElement)
 			{
 				var id = (string)parameters["id"];

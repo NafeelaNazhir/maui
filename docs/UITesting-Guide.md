@@ -46,6 +46,13 @@ dotnet build ./src/Provisioning/Provisioning.csproj -t:ProvisionAppium -p:SkipAp
 - For local runs, install Node.js 24 LTS before provisioning, or add the
   downloaded Node.js directory to the test process's `PATH`.
 - Ensure `%USERPROFILE%\AppData\Roaming\npm` is in PATH
+- WinCore screenshots are cropped to the visible window frame returned by
+  `DwmGetWindowAttribute(DWMWA_EXTENDED_FRAME_BOUNDS)` before the existing
+  title-bar and test-specific crops. The WinCore root rectangle and DWM bounds
+  use physical screen pixels; screenshots are never resized. This removes
+  invisible resize margins without changing `includeTitleBar` or app content.
+  The test runner must run on the same Windows desktop as Appium. Invalid or
+  changing capture bounds fail explicitly instead of producing clipped baselines.
 
 Run the Node provisioning regression checks with
 `Invoke-Pester ./src/Provisioning/Provisioning.Tests.ps1`.
