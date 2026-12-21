@@ -224,8 +224,12 @@ namespace Maui.Controls.Sample
 			int screenHeight = (int)(info.Height / info.Density);
 
 #if WINDOWS
-			// WinCore 3.3.2 skips untitled windows when attaching to a launched app.
-			window.Title = "Controls.TestCases.HostApp";
+			// Give WinCore a native caption without changing the MAUI title bar in screenshots.
+			window.Created += static (sender, _) =>
+			{
+				var platformWindow = (Microsoft.UI.Xaml.Window)((Window)sender).Handler.PlatformView;
+				platformWindow.Title = "Controls.TestCases.HostApp";
+			};
 			window.Width = desktopWindowWidth;
 			window.Height = desktopWindowHeight;
 
