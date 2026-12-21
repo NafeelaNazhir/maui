@@ -140,11 +140,12 @@ namespace UITest.Appium
 				!string.Equals(appiumApp.Config.GetProperty<string>("AutomationName"), "Wincore", StringComparison.OrdinalIgnoreCase))
 				return found;
 
-			// WinCore can miss native siblings of a WebView in its UIA search, while its XPath snapshot includes them.
+			// WinCore's raw XPath snapshot includes native siblings of a WebView that UIA search can miss.
+			// Preserve the locator's Control-view semantics even when searching the raw snapshot.
 			var literal = value.Contains('\'', StringComparison.Ordinal)
 				? $"concat({string.Join(", \"'\", ", value.Split('\'').Select(part => $"'{part}'"))})"
 				: $"'{value}'";
-			return appiumApp.Driver.FindElements(MobileBy.XPath($"//*[@AutomationId={literal}]"));
+			return appiumApp.Driver.FindElements(MobileBy.XPath($"//*[@AutomationId={literal} and @IsControlElement='true']"));
 		}
 
 		public IReadOnlyCollection<IUIElement> FindElements(AppiumElement element, AppiumApp appiumApp)

@@ -1,5 +1,7 @@
 using System.Drawing;
 using System.Text.Json;
+using System.Xml.Linq;
+using System.Xml.XPath;
 using ImageMagick;
 using NUnit.Framework;
 using OpenQA.Selenium;
@@ -241,6 +243,36 @@ public class WindowsTouchActionsTests
 		}
 	}
 
+	[TestCase("Wincore", "AutoSuggestBox", 1, "editor0")]
+	[TestCase("Wincore", "AutoSuggestBox", 2, null)]
+	[TestCase("Wincore", "TextBox", 1, "target")]
+	[TestCase("Windows", "AutoSuggestBox", 1, "target")]
+	public void SendKeysFocusesTheWinCoreSearchEditor(string automationName, string elementClass, int editorCount, string expectedTarget)
+	{
+		var config = new Config();
+		config.SetProperty("TestDevice", TestDevice.Windows);
+		config.SetProperty("AutomationName", automationName);
+		using var driver = new RecordingWindowsDriver { ElementClass = elementClass, EditorCount = editorCount };
+		using var app = new RecordingApp(driver, config);
+		var actions = new AppiumTextActions(app);
+		var parameters = new Dictionary<string, object>
+		{
+			["element"] = new AppiumElement(driver, "target"),
+			["text"] = "SearchText",
+		};
+
+		if (expectedTarget is null)
+		{
+			Assert.That(() => actions.Execute("sendKeys", parameters), Throws.TypeOf<InvalidOperationException>());
+			Assert.That(driver.KeyInputs, Is.Empty);
+		}
+		else
+		{
+			Assert.That(actions.Execute("sendKeys", parameters).Result, Is.EqualTo(CommandResponseResult.Success));
+			Assert.That(driver.KeyInputs, Is.EqualTo(new[] { (expectedTarget, "SearchText") }));
+		}
+	}
+
 	[TestCase("tap", "Wincore", 5)]
 	[TestCase("click", "Wincore", 5)]
 	[TestCase("tap", "Windows", 0)]
@@ -266,8 +298,8 @@ public class WindowsTouchActionsTests
 			Assert.That(driver.RectReads, Is.Zero);
 	}
 
-	[TestCase("Wincore", false, "status", "//*[@AutomationId='status']", 1)]
-	[TestCase("Wincore", false, "user's label", "//*[@AutomationId=concat('user', \"'\", 's label')]", 1)]
+	[TestCase("Wincore", false, "status", "//*[@AutomationId='status' and @IsControlElement='true']", 1)]
+	[TestCase("Wincore", false, "user's label", "//*[@AutomationId=concat('user', \"'\", 's label') and @IsControlElement='true']", 1)]
 	[TestCase("Wincore", true, "status", null, 1)]
 	[TestCase("Windows", false, "status", null, 0)]
 	public void AccessibilityLookupFallsBackOnlyForWinCoreMisses(string automationName, bool nativeHit, string id, string xpath, int expectedCount)
@@ -301,6 +333,56 @@ public class WindowsTouchActionsTests
 
 		Assert.That(found, Is.Not.Null);
 		Assert.That(driver.Queries.Select(query => query.Using), Is.EqualTo(new[] { "accessibility id", "xpath" }));
+	}
+
+	[Test]
+	public void WinCoreAccessibilityFallbackDoesNotReturnRawOnlyElements()
+	{
+		var config = new Config();
+		config.SetProperty("TestDevice", TestDevice.Windows);
+		config.SetProperty("AutomationName", "Wincore");
+		using var driver = new RecordingWindowsDriver
+		{
+			XPathTree = XDocument.Parse("""
+				<Window><Pane AutomationId="optedOut" IsControlElement="false" /></Window>
+				"""),
+		};
+		using var app = new RecordingApp(driver, config);
+
+		Assert.That(AppiumQuery.ByAccessibilityId("optedOut").FindElements(app), Is.Empty);
+		Assert.That(driver.Queries.Select(query => query.Using), Is.EqualTo(new[] { "accessibility id", "xpath" }));
+	}
+
+	[TestCase("Wincore")]
+	[TestCase("Windows")]
+	public void WindowsAlertLookupFindsOnlyTheActiveAlertAndActionSheet(string automationName)
+	{
+		var config = new Config();
+		config.SetProperty("TestDevice", TestDevice.Windows);
+		config.SetProperty("AutomationName", automationName);
+		using var driver = new RecordingWindowsDriver
+		{
+			XPathTree = XDocument.Parse(automationName == "Wincore" ? """
+				<Window>
+					<Pane ClassName="ContentDialog" IsOffscreen="true" AutomationId="inactive-alert" />
+					<Pane ClassName="ContentDialog" IsOffscreen="false" AutomationId="active-alert" />
+					<Pane ClassName="FlyoutPresenter" IsOffscreen="false" AutomationId="ordinary-flyout" />
+					<Pane ClassName="FlyoutPresenter" IsOffscreen="false" AutomationId="active-sheet">
+						<Text AutomationId="ActionSheetTitle" />
+					</Pane>
+				</Window>
+				""" : """
+				<Window>
+					<Window ClassName="Popup" IsModal="False" AutomationId="ordinary-flyout" />
+					<Window ClassName="Popup" IsModal="True" AutomationId="active-alert" />
+					<Window ClassName="Popup" IsModal="True" AutomationId="active-sheet" />
+				</Window>
+				"""),
+		};
+		using var app = new AppiumWindowsApp(driver, config);
+
+		Assert.That(app.GetAlerts(), Has.Count.EqualTo(2));
+		Assert.That(driver.XPathMatches, Is.EqualTo(new[] { "active-alert", "active-sheet" }));
 	}
 
 	[TestCase(TestDevice.Windows, "Windows")]
@@ -367,9 +449,13 @@ public class WindowsTouchActionsTests
 		public int Clicks { get; private set; }
 		public bool NativeHit { get; set; }
 		public int EditorCount { get; init; }
+		public string ElementClass { get; init; }
+		public XDocument XPathTree { get; init; }
+		public string[] XPathMatches { get; private set; }
 		public Rectangle? FixedElementBounds { get; init; }
 		public List<(string Using, string Value)> Queries { get; } = new();
 		public List<string> ClearedElements { get; } = new();
+		public List<(string Element, string Text)> KeyInputs { get; } = new();
 		public JsonElement Actions { get; private set; }
 		public byte[] ScreenshotBytes { get; init; } = [1, 2, 3];
 		public Rectangle WindowBounds { get; set; } = new(200, 100, 1024, 768);
@@ -415,6 +501,13 @@ public class WindowsTouchActionsTests
 				if (id == "target")
 					throw new UnknownErrorException("PatternNotSupported: Element does not support ValuePattern.");
 			}
+			else if (driverCommandToExecute == DriverCommand.GetElementAttribute)
+			{
+				Assert.That(parameters["name"], Is.EqualTo("ClassName"));
+				value = ElementClass;
+			}
+			else if (driverCommandToExecute == DriverCommand.SendKeysToElement)
+				KeyInputs.Add(((string)parameters["id"], (string)parameters["text"]));
 			else if (driverCommandToExecute == DriverCommand.FindChildElements)
 			{
 				Assert.That(parameters["id"], Is.EqualTo("target"));
@@ -427,10 +520,19 @@ public class WindowsTouchActionsTests
 			else if (driverCommandToExecute == DriverCommand.FindElements)
 			{
 				var strategy = (string)parameters["using"];
-				Queries.Add((strategy, (string)parameters["value"]));
-				value = strategy == "xpath" || NativeHit
-					? new object[] { new Dictionary<string, object> { ["element-6066-11e4-a52e-4f735466cecf"] = "target" } }
-					: Array.Empty<object>();
+				var selector = (string)parameters["value"];
+				Queries.Add((strategy, selector));
+				if (strategy == "xpath" && XPathTree is not null)
+				{
+					XPathMatches = XPathTree.XPathSelectElements(selector).Select(element => (string)element.Attribute("AutomationId")).ToArray();
+					value = XPathMatches.Select(id => new Dictionary<string, object> { ["element-6066-11e4-a52e-4f735466cecf"] = id }).ToArray();
+				}
+				else
+				{
+					value = strategy == "xpath" || NativeHit
+						? new object[] { new Dictionary<string, object> { ["element-6066-11e4-a52e-4f735466cecf"] = "target" } }
+						: Array.Empty<object>();
+				}
 			}
 			else if (driverCommandToExecute != DriverCommand.Quit)
 				throw new InvalidOperationException($"Unexpected driver command: {driverCommandToExecute}");
