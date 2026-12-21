@@ -1791,6 +1791,16 @@ namespace UITest.Appium
 		public static void TapElementCoordinates(this IApp app, float x, float y) =>
 			TapCoordinates(app, x, y, screenRelative: true);
 
+		/// <summary>
+		/// Sends pointer input at the center of an element instead of invoking its accessibility click.
+		/// Use this for gestures that require pointer input, such as a MAUI TapGestureRecognizer on Android.
+		/// </summary>
+		public static void TapElement(this IApp app, string automationId)
+		{
+			var rect = app.WaitForElementAndGetRect(automationId);
+			app.TapElementCoordinates(rect.X + rect.Width / 2, rect.Y + rect.Height / 2);
+		}
+
 		static void TapCoordinates(IApp app, float x, float y, bool screenRelative)
 		{
 			if (app is AppiumCatalystApp)

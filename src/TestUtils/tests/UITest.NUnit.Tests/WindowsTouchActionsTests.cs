@@ -41,6 +41,27 @@ public class WindowsTouchActionsTests
 		Assert.That(actions[0].GetProperty("y").GetInt32(), Is.EqualTo(expectedY));
 	}
 
+	[Test]
+	public void TapElementUsesScreenBoundsInAnOffsetWinCoreWindow()
+	{
+		var config = new Config();
+		config.SetProperty("TestDevice", TestDevice.Windows);
+		config.SetProperty("AutomationName", "Wincore");
+		using var driver = new RecordingWindowsDriver
+		{
+			NativeHit = true,
+			WindowBounds = new(448, 172, 1024, 736),
+			FixedElementBounds = new(468, 202, 200, 80),
+		};
+		using var app = new AppiumWindowsApp(driver, config);
+
+		app.TapElement("target");
+
+		var move = driver.Actions[0].GetProperty("actions")[0];
+		Assert.That(move.GetProperty("origin").GetString(), Is.EqualTo("viewport"));
+		Assert.That((move.GetProperty("x").GetInt32(), move.GetProperty("y").GetInt32()), Is.EqualTo((120, 70)));
+	}
+
 	[TestCase("Wincore", 256, 150)]
 	[TestCase("Windows", 456, 250)]
 	public void SearchBarClearTapUsesElementCoordinates(string automationName, int expectedX, int expectedY)
