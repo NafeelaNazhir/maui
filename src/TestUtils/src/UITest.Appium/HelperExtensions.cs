@@ -3020,7 +3020,7 @@ namespace UITest.Appium
 				var searchBar = app.WaitForElement(AppiumQuery.ByAccessibilityId(automationId), timeout: timeout);
 				var rect = searchBar.GetRect();
 				app.Tap(automationId);
-				app.TapCoordinates(rect.Right - 84, rect.Y + rect.Height / 2);
+				app.TapElementCoordinates(rect.Right - 84, rect.Y + rect.Height / 2);
 			}
 		}
 

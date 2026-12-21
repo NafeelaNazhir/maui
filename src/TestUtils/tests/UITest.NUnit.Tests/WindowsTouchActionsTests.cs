@@ -41,6 +41,24 @@ public class WindowsTouchActionsTests
 		Assert.That(actions[0].GetProperty("y").GetInt32(), Is.EqualTo(expectedY));
 	}
 
+	[TestCase("Wincore", 256, 150)]
+	[TestCase("Windows", 456, 250)]
+	public void SearchBarClearTapUsesElementCoordinates(string automationName, int expectedX, int expectedY)
+	{
+		var config = new Config();
+		config.SetProperty("TestDevice", TestDevice.Windows);
+		config.SetProperty("AutomationName", automationName);
+		using var driver = new RecordingWindowsDriver { NativeHit = true, FixedElementBounds = new(300, 230, 240, 40) };
+		using var app = new AppiumWindowsApp(driver, config);
+
+		app.TapSearchBarClearButton("searchbar");
+
+		var move = driver.Actions[0].GetProperty("actions")[0];
+		Assert.That(move.GetProperty("origin").GetString(), Is.EqualTo("viewport"));
+		Assert.That(move.GetProperty("x").GetInt32(), Is.EqualTo(expectedX));
+		Assert.That(move.GetProperty("y").GetInt32(), Is.EqualTo(expectedY));
+	}
+
 	[TestCase("Wincore", false, 100, 150, 150, 190)]
 	[TestCase("Wincore", true, 10, 500, 10, 200)]
 	[TestCase("Windows", false, 300, 250, 350, 290)]
@@ -328,6 +346,7 @@ public class WindowsTouchActionsTests
 		public int Clicks { get; private set; }
 		public bool NativeHit { get; set; }
 		public int EditorCount { get; init; }
+		public Rectangle? FixedElementBounds { get; init; }
 		public List<(string Using, string Value)> Queries { get; } = new();
 		public List<string> ClearedElements { get; } = new();
 		public JsonElement Actions { get; private set; }
@@ -356,7 +375,8 @@ public class WindowsTouchActionsTests
 			else if (driverCommandToExecute == DriverCommand.GetElementRect)
 			{
 				RectReads++;
-				value = new Dictionary<string, object> { ["x"] = RectReads == 1 ? 200L : 20L, ["y"] = 30L, ["width"] = 40L, ["height"] = 20L };
+				var rect = FixedElementBounds ?? new Rectangle(RectReads == 1 ? 200 : 20, 30, 40, 20);
+				value = new Dictionary<string, object> { ["x"] = (long)rect.X, ["y"] = (long)rect.Y, ["width"] = (long)rect.Width, ["height"] = (long)rect.Height };
 			}
 			else if (driverCommandToExecute == DriverCommand.ClickElement)
 				Clicks++;

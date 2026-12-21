@@ -8,7 +8,12 @@ namespace UITest.Appium
 	public class AppiumWindowsApp : AppiumApp, IWindowsApp
 	{
 		public AppiumWindowsApp(Uri remoteAddress, IConfig config)
-			: base(new WindowsDriver(remoteAddress, GetOptions(config)), config)
+			: this(new WindowsDriver(remoteAddress, GetOptions(config)), config)
+		{
+		}
+
+		internal AppiumWindowsApp(WindowsDriver driver, IConfig config)
+			: base(driver, config)
 		{
 			_commandExecutor.AddCommandGroup(new AppiumWindowsAlertActions(this));
 			_commandExecutor.AddCommandGroup(new AppiumWindowsContextMenuActions(this));
