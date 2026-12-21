@@ -54,7 +54,20 @@ namespace UITest.Appium
 		{
 			var text = (string)parameters["text"];
 			var element = GetAppiumElement(parameters["element"]);
-			element?.SendKeys(text);
+			if (element is null)
+				return CommandResponse.FailedEmptyResponse;
+
+			// WinCore focuses the target before sending keys. The AutoSuggestBox wraps the focusable editor.
+			if (_app?.UsesWinCore == true && element.GetAttribute("ClassName") == "AutoSuggestBox")
+			{
+				var editors = FindInnerEditors(element);
+				if (editors.Count != 1)
+					throw new InvalidOperationException($"Expected one TextBox in the Windows AutoSuggestBox, found {editors.Count}.");
+
+				element = editors[0];
+			}
+
+			element.SendKeys(text);
 			return CommandResponse.SuccessEmptyResponse;
 		}
 
@@ -72,7 +85,7 @@ namespace UITest.Appium
 				ex.Message.StartsWith("PatternNotSupported: Element does not support ValuePattern.", StringComparison.Ordinal))
 			{
 				// Composite controls such as AutoSuggestBox expose ValuePattern on the inner editor.
-				var editors = element.FindElements(MobileBy.XPath(".//*[@ClassName='TextBox']"));
+				var editors = FindInnerEditors(element);
 				if (editors.Count != 1)
 					throw;
 
@@ -81,6 +94,9 @@ namespace UITest.Appium
 
 			return CommandResponse.SuccessEmptyResponse;
 		}
+
+		static IReadOnlyList<AppiumElement> FindInnerEditors(AppiumElement element) =>
+			element.FindElements(MobileBy.XPath(".//*[@ClassName='TextBox']"));
 
 		static AppiumElement? GetAppiumElement(object element)
 		{
