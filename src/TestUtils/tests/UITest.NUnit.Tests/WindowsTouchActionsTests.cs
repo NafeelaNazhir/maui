@@ -11,9 +11,12 @@ namespace UITest.NUnit.Tests;
 
 public class WindowsTouchActionsTests
 {
-	[TestCase("Wincore", "mouse")]
-	[TestCase("Windows", "touch")]
-	public void CoordinateTapUsesInputSupportedByTheDriver(string automationName, string pointerType)
+	[TestCase("Wincore", "mouse", true, 100, 150)]
+	[TestCase("Wincore", "mouse", false, 300, 250)]
+	[TestCase("Windows", "touch", true, 300, 250)]
+	[TestCase("Windows", "touch", false, 300, 250)]
+	public void CoordinateTapUsesInputAndOriginSupportedByTheDriver(string automationName, string pointerType,
+		bool fromElement, int expectedX, int expectedY)
 	{
 		var config = new Config();
 		config.SetProperty("TestDevice", TestDevice.Windows);
@@ -21,17 +24,19 @@ public class WindowsTouchActionsTests
 		using var driver = new RecordingWindowsDriver();
 		using var app = new RecordingApp(driver, config);
 
-		var result = new AppiumTouchActions(app).Execute("tapCoordinates", new Dictionary<string, object>
-		{
-			["x"] = 20,
-			["y"] = 30,
-		});
+		if (fromElement)
+			app.TapElementCoordinates(300, 250);
+		else
+			app.TapCoordinates(300, 250);
 
-		Assert.That(result.Result, Is.EqualTo(CommandResponseResult.Success));
 		var sequence = driver.Actions[0];
 		Assert.That(sequence.GetProperty("parameters").GetProperty("pointerType").GetString(), Is.EqualTo(pointerType));
-		Assert.That(sequence.GetProperty("actions").EnumerateArray().Select(action => action.GetProperty("type").GetString()),
+		var actions = sequence.GetProperty("actions");
+		Assert.That(actions.EnumerateArray().Select(action => action.GetProperty("type").GetString()),
 			Is.EqualTo(new[] { "pointerMove", "pointerDown", "pointerUp" }));
+		Assert.That(actions[0].GetProperty("origin").GetString(), Is.EqualTo("viewport"));
+		Assert.That(actions[0].GetProperty("x").GetInt32(), Is.EqualTo(expectedX));
+		Assert.That(actions[0].GetProperty("y").GetInt32(), Is.EqualTo(expectedY));
 	}
 
 	[TestCase("Wincore", false, 100, 150, 150, 190)]

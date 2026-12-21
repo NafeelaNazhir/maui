@@ -1773,6 +1773,7 @@ namespace UITest.Appium
 
 		/// <summary>
 		/// Performs a tap / touch gesture on the given coordinates.
+		/// On WinCore these coordinates are viewport-relative; use <see cref="TapElementCoordinates"/> for element bounds.
 		/// This API currently doesn't work on Catalyst https://github.com/dotnet/maui/issues/19754
 		/// For Catalyst you'll currently need to use Click instead. 
 		/// Tap is more mobile-specific and provides more flexibility than click. Click is more general and is 
@@ -1781,7 +1782,16 @@ namespace UITest.Appium
 		/// <param name="app">Represents the main gateway to interact with an app.</param>
 		/// <param name="x">The x coordinate to tap.</param>
 		/// <param name="y">The y coordinate to tap.</param>
-		public static void TapCoordinates(this IApp app, float x, float y)
+		public static void TapCoordinates(this IApp app, float x, float y) =>
+			TapCoordinates(app, x, y, screenRelative: false);
+
+		/// <summary>
+		/// Taps a point from element bounds, which are screen-relative on WinCore.
+		/// </summary>
+		public static void TapElementCoordinates(this IApp app, float x, float y) =>
+			TapCoordinates(app, x, y, screenRelative: true);
+
+		static void TapCoordinates(IApp app, float x, float y, bool screenRelative)
 		{
 			if (app is AppiumCatalystApp)
 			{
@@ -1792,7 +1802,8 @@ namespace UITest.Appium
 				app.CommandExecutor.Execute("tapCoordinates", new Dictionary<string, object>
 				{
 					{ "x", x },
-					{ "y", y }
+					{ "y", y },
+					{ "screenRelative", screenRelative },
 				});
 			}
 		}

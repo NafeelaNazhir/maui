@@ -124,8 +124,7 @@ namespace UITest.Appium
 
 				// All is not lost; we can figure out the location of the element in in the application window and Tap in that spot
 				PointF p = ElementToClickablePoint(element);
-				TapCoordinates(p.X, p.Y);
-				return CommandResponse.SuccessEmptyResponse;
+				return TapCoordinates(p.X, p.Y, screenRelative: true);
 			}
 		}
 
@@ -173,11 +172,12 @@ namespace UITest.Appium
 			return CommandResponse.SuccessEmptyResponse;
 		}
 
-		CommandResponse TapCoordinates(float x, float y)
+		CommandResponse TapCoordinates(float x, float y, bool screenRelative = false)
 		{
+			var origin = GetViewportOrigin(screenRelative);
 			var (touchDevice, button) = CreateSinglePointer(_appiumApp);
 			var sequence = new ActionSequence(touchDevice, 0);
-			sequence.AddAction(touchDevice.CreatePointerMove(CoordinateOrigin.Viewport, (int)x, (int)y, TimeSpan.FromMilliseconds(5)));
+			sequence.AddAction(touchDevice.CreatePointerMove(CoordinateOrigin.Viewport, (int)x - origin.X, (int)y - origin.Y, TimeSpan.FromMilliseconds(5)));
 			sequence.AddAction(touchDevice.CreatePointerDown(button));
 			sequence.AddAction(touchDevice.CreatePointerUp(button));
 			_appiumApp.Driver.PerformActions(new List<ActionSequence> { sequence });
@@ -403,7 +403,8 @@ namespace UITest.Appium
 			if (parameters.TryGetValue("x", out var x) &&
 				parameters.TryGetValue("y", out var y))
 			{
-				return TapCoordinates(Convert.ToSingle(x), Convert.ToSingle(y));
+				bool screenRelative = parameters.TryGetValue("screenRelative", out var value) && (bool)value;
+				return TapCoordinates(Convert.ToSingle(x), Convert.ToSingle(y), screenRelative);
 			}
 
 			return CommandResponse.FailedEmptyResponse;
@@ -468,10 +469,13 @@ namespace UITest.Appium
 			return new PointF(x, y);
 		}
 
+		// WinCore reports element bounds in screen coordinates, but viewport moves are relative to the window.
+		Point GetViewportOrigin(bool screenRelative) =>
+			screenRelative && _appiumApp.UsesWinCore ? _appiumApp.Driver.Manage().Window.Position : Point.Empty;
+
 		void DragCoordinates(double fromX, double fromY, double toX, double toY, bool viewportRelative)
 		{
-			// WinCore reports element bounds in screen coordinates, but viewport moves are relative to the window.
-			var origin = _appiumApp.UsesWinCore && !viewportRelative ? _appiumApp.Driver.Manage().Window.Position : Point.Empty;
+			var origin = GetViewportOrigin(screenRelative: !viewportRelative);
 			var (touchDevice, button) = CreateSinglePointer(_appiumApp);
 			var dragSequence = new ActionSequence(touchDevice, 0);
 			dragSequence.AddAction(touchDevice.CreatePointerMove(CoordinateOrigin.Viewport, (int)fromX - origin.X, (int)fromY - origin.Y, TimeSpan.Zero));
