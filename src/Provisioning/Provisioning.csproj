@@ -255,7 +255,7 @@
            <Output TaskParameter="ExitCode" PropertyName="_UpdateExitCode_%(AppiumDriversToUpdate.Identity)" />  
        </Exec>  
 
-       <!-- Reinstall a mismatched WinCore driver because update does not honor the version pin. -->
+				<!-- Reinstall a mismatched WinCore driver because update does not honor the version pin. -->
        <Exec
            Command="appium driver uninstall %(AppiumDriversToUpdate.Identity)"
            EnvironmentVariables="$(_AppiumEnvironment)"
@@ -296,6 +296,11 @@
        <!-- Run driver list again for our records -->  
        <Exec Command="appium driver list --installed" EnvironmentVariables="$(_AppiumEnvironment)" ContinueOnError="true" StandardOutputImportance="normal" />
     </Target>
+
+	<Target Name="PatchWinCoreMouseInput" AfterTargets="ProvisionAppiumDrivers" Condition="'$(IsWindows)' == 'True'">
+		<Exec Command="node &quot;$(MSBuildThisFileDirectory)../../eng/scripts/patch-wincore-mouse-input.cjs&quot; &quot;$(AppiumWinCoreDriverVersion)&quot;"
+				EnvironmentVariables="$(_AppiumEnvironment)" />
+	</Target>
 
 	  <Target Name="InstallAppium" DependsOnTargets="ProvisionAppiumNode">
       <!-- Get the NPM package version for appium if installed -->
