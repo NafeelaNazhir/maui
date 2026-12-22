@@ -22,12 +22,16 @@ namespace Microsoft.Maui.TestCases.Tests.Issues
 			var collectionView = App.FindElement("TestCollectionView");
 
 			// Scroll right in the CollectionView
+#if WINDOWS
+			App.ScrollRight("TestCollectionView", ScrollStrategy.Gesture, swipePercentage: 0.5, swipeSpeed: 250);
+#else
 			App.DragCoordinates(
 				collectionView.GetRect().CenterX(),
 				collectionView.GetRect().CenterY(),
 				collectionView.GetRect().X + 50,
 				collectionView.GetRect().CenterY()
 			);
+#endif
 
 			App.WaitForElement("StatusLabel");
 			statusLabel = App.FindElement("StatusLabel");
@@ -35,12 +39,16 @@ namespace Microsoft.Maui.TestCases.Tests.Issues
 				"SwipeGestureRecognizer should not trigger when scrolling CollectionView");
 
 			// Scroll back left to original position
+#if WINDOWS
+			App.ScrollLeft("TestCollectionView", ScrollStrategy.Gesture, swipePercentage: 0.5, swipeSpeed: 250);
+#else
 			App.DragCoordinates(
 				collectionView.GetRect().X + 50,
 				collectionView.GetRect().CenterY(),
 				collectionView.GetRect().CenterX(),
 				collectionView.GetRect().CenterY()
 			);
+#endif
 
 			App.WaitForElement("StatusLabel");
 			statusLabel = App.FindElement("StatusLabel");

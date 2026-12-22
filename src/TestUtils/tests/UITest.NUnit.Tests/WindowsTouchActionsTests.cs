@@ -111,14 +111,54 @@ public class WindowsTouchActionsTests
 		Assert.That(actions[2].GetProperty("y").GetInt32(), Is.EqualTo(expectedToY));
 	}
 
+	[TestCase("Wincore", false, true, 360, 384)]
+	[TestCase("Wincore", false, false, -360, 76)]
+	[TestCase("Wincore", true, true, 0, 0)]
+	[TestCase("Windows", false, true, 0, 0)]
+	public void ScrollToWaitsForWinCoreTargetToBeDisplayed(string automationName, bool initiallyDisplayed,
+		bool down, int deltaY, int originY)
+	{
+		var config = new Config();
+		config.SetProperty("TestDevice", TestDevice.Windows);
+		config.SetProperty("AutomationName", automationName);
+		using var driver = new RecordingWindowsDriver { NativeHit = true };
+		driver.DisplayedStates.Enqueue(initiallyDisplayed);
+		driver.DisplayedStates.Enqueue(true);
+		using var app = new RecordingApp(driver, config);
+
+		var result = new AppiumTouchActions(app).Execute("scrollTo", new Dictionary<string, object>
+		{
+			["elementId"] = "target",
+			["down"] = down,
+		});
+
+		Assert.That(result.Result, Is.EqualTo(CommandResponseResult.Success));
+		Assert.That(driver.DisplayedReads, Is.EqualTo(automationName == "Wincore" ? initiallyDisplayed ? 1 : 2 : 0));
+		if (deltaY == 0)
+		{
+			Assert.That(driver.Actions.ValueKind, Is.EqualTo(JsonValueKind.Undefined));
+			return;
+		}
+
+		var sequence = driver.Actions[0];
+		Assert.That(sequence.GetProperty("type").GetString(), Is.EqualTo("wheel"));
+		var actions = sequence.GetProperty("actions");
+		Assert.That(actions.GetArrayLength(), Is.EqualTo(1));
+		Assert.That(actions[0].GetProperty("origin").GetString(), Is.EqualTo("viewport"));
+		Assert.That(actions[0].GetProperty("x").GetInt32(), Is.EqualTo(512));
+		Assert.That(actions[0].GetProperty("y").GetInt32(), Is.EqualTo(originY));
+		Assert.That(actions[0].GetProperty("deltaX").GetInt32(), Is.Zero);
+		Assert.That(actions[0].GetProperty("deltaY").GetInt32(), Is.EqualTo(deltaY));
+	}
+
 	[TestCase("scrollDown", 0, 120, ScrollStrategy.Auto, 0.6)]
 	[TestCase("scrollUp", 0, -120, ScrollStrategy.Auto, 0.6)]
 	[TestCase("scrollRight", 120, 0, ScrollStrategy.Auto, 0.6)]
 	[TestCase("scrollLeft", -120, 0, ScrollStrategy.Auto, 0.6)]
-	[TestCase("scrollDown", 0, 120, ScrollStrategy.Gesture, 1.0)]
-	[TestCase("scrollUp", 0, -120, ScrollStrategy.Gesture, 0.6)]
-	[TestCase("scrollRight", 120, 0, ScrollStrategy.Gesture, 1.0)]
-	[TestCase("scrollLeft", -120, 0, ScrollStrategy.Gesture, 0.6)]
+	[TestCase("scrollDown", 0, 120, ScrollStrategy.Programmatically, 1.0)]
+	[TestCase("scrollUp", 0, -120, ScrollStrategy.Programmatically, 0.6)]
+	[TestCase("scrollRight", 120, 0, ScrollStrategy.Programmatically, 1.0)]
+	[TestCase("scrollLeft", -120, 0, ScrollStrategy.Programmatically, 0.6)]
 	public void WinCoreScrollUsesWheelOverTheTarget(string command, int deltaX, int deltaY, ScrollStrategy strategy, double percentage)
 	{
 		var config = new Config();
@@ -147,34 +187,138 @@ public class WindowsTouchActionsTests
 		Assert.That(scroll.GetProperty("deltaY").GetInt32(), Is.EqualTo(deltaY));
 	}
 
-	[TestCase("swipeLeftToRight", -18, 30)]
-	[TestCase("swipeRightToLeft", 12, -30)]
-	public void WinCoreSwipeStartsAtTheTargetAndMovesWithThePointer(string command, int startX, int displacement)
+	[TestCase("Wincore", "scrollDown", 0.6, 500, 40, 42, 40, 31)]
+	[TestCase("Wincore", "scrollUp", 0.6, 500, 40, 31, 40, 42)]
+	[TestCase("Wincore", "scrollRight", 0.6, 500, 44, 40, 22, 40)]
+	[TestCase("Wincore", "scrollLeft", 0.6, 500, 22, 40, 44, 40)]
+	[TestCase("Wincore", "scrollUp", 0.99, 2500, 40, 31, 40, 49)]
+	[TestCase("Windows", "scrollDown", 0.6, 500, 40, 42, 40, 31)]
+	[TestCase("Windows", "scrollUp", 0.6, 500, 40, 31, 40, 42)]
+	[TestCase("Windows", "scrollRight", 0.6, 500, 44, 40, 22, 40)]
+	[TestCase("Windows", "scrollLeft", 0.6, 500, 22, 40, 44, 40)]
+	public void GestureScrollUsesNativeTouchOnlyForWinCore(string automationName, string command, double percentage,
+		int duration, int startX, int startY, int endX, int endY)
+	{
+		var config = new Config();
+		config.SetProperty("TestDevice", TestDevice.Windows);
+		config.SetProperty("AutomationName", automationName);
+		using var driver = new RecordingWindowsDriver { FixedElementBounds = new(20, 30, 40, 20) };
+		using var app = new RecordingApp(driver, config);
+		var injected = new List<(Point Start, Point End, TimeSpan Duration)>();
+		var scroll = new AppiumScrollActions(app, (actualDriver, start, end, time) =>
+		{
+			Assert.That(actualDriver, Is.SameAs(driver));
+			injected.Add((start, end, time));
+		});
+
+		var result = scroll.Execute(command, new Dictionary<string, object>
+		{
+			["element"] = new AppiumElement(driver, "target"),
+			["strategy"] = ScrollStrategy.Gesture,
+			["swipePercentage"] = percentage,
+			["swipeSpeed"] = duration,
+			["withInertia"] = true,
+		});
+
+		Assert.That(result.Result, Is.EqualTo(CommandResponseResult.Success));
+		if (automationName == "Wincore")
+		{
+			Assert.That(injected, Is.EqualTo(new[] { (new Point(startX, startY), new Point(endX, endY), TimeSpan.FromMilliseconds(duration)) }));
+			Assert.That(driver.Actions.ValueKind, Is.EqualTo(JsonValueKind.Undefined));
+			return;
+		}
+
+		Assert.That(injected, Is.Empty);
+		var sequence = driver.Actions[0];
+		Assert.That(sequence.GetProperty("parameters").GetProperty("pointerType").GetString(), Is.EqualTo("touch"));
+		var actions = sequence.GetProperty("actions");
+		Assert.That(actions.EnumerateArray().Select(action => action.GetProperty("type").GetString()),
+			Is.EqualTo(new[] { "pointerMove", "pointerDown", "pause", "pointerMove", "pointerUp" }));
+		Assert.That(actions[0].GetProperty("origin").GetString(), Is.EqualTo("viewport"));
+		Assert.That(actions[0].GetProperty("x").GetInt32(), Is.EqualTo(startX));
+		Assert.That(actions[0].GetProperty("y").GetInt32(), Is.EqualTo(startY));
+		Assert.That(actions[3].GetProperty("origin").GetString(), Is.EqualTo("viewport"));
+		Assert.That(actions[3].GetProperty("x").GetInt32(), Is.EqualTo(endX));
+		Assert.That(actions[3].GetProperty("y").GetInt32(), Is.EqualTo(endY));
+		Assert.That(actions[3].GetProperty("duration").GetInt32(), Is.EqualTo(duration));
+	}
+
+	[TestCase("Wincore", "swipeLeftToRight", true, 22, 52, 40)]
+	[TestCase("Wincore", "swipeRightToLeft", true, 52, 22, 40)]
+	[TestCase("Wincore", "swipeLeftToRight", false, 51, 819, 384)]
+	[TestCase("Wincore", "swipeRightToLeft", false, 819, 51, 384)]
+	[TestCase("Windows", "swipeLeftToRight", true, 22, 52, 40)]
+	[TestCase("Windows", "swipeRightToLeft", true, 52, 22, 40)]
+	[TestCase("Windows", "swipeLeftToRight", false, 51, 819, 384)]
+	[TestCase("Windows", "swipeRightToLeft", false, 819, 51, 384)]
+	public void SwipeUsesNativeTouchOnlyForWinCore(string automationName, string command, bool fromElement,
+		int startX, int endX, int y)
+	{
+		var config = new Config();
+		config.SetProperty("TestDevice", TestDevice.Windows);
+		config.SetProperty("AutomationName", automationName);
+		using var driver = new RecordingWindowsDriver { FixedElementBounds = new(20, 30, 40, 20) };
+		using var app = new RecordingApp(driver, config);
+		var injected = new List<(Point Start, Point End, TimeSpan Duration)>();
+		var swipe = new AppiumSwipeActions(app, (actualDriver, start, end, duration) =>
+		{
+			Assert.That(actualDriver, Is.SameAs(driver));
+			injected.Add((start, end, duration));
+		});
+		var parameters = new Dictionary<string, object>
+		{
+			["swipePercentage"] = 0.8,
+			["swipeSpeed"] = 500,
+			["withInertia"] = true,
+		};
+		if (fromElement)
+			parameters["element"] = new AppiumElement(driver, "target");
+
+		var result = swipe.Execute(command, parameters);
+
+		Assert.That(result.Result, Is.EqualTo(CommandResponseResult.Success));
+		if (automationName == "Wincore")
+		{
+			Assert.That(injected, Is.EqualTo(new[] { (new Point(startX, y), new Point(endX, y), TimeSpan.FromMilliseconds(500)) }));
+			Assert.That(driver.Actions.ValueKind, Is.EqualTo(JsonValueKind.Undefined));
+			return;
+		}
+
+		Assert.That(injected, Is.Empty);
+		var sequence = driver.Actions[0];
+		Assert.That(sequence.GetProperty("parameters").GetProperty("pointerType").GetString(), Is.EqualTo("touch"));
+		var actions = sequence.GetProperty("actions");
+		Assert.That(actions.EnumerateArray().Select(action => action.GetProperty("type").GetString()),
+			Is.EqualTo(new[] { "pointerMove", "pointerDown", "pointerMove", "pointerUp" }));
+		Assert.That(actions[0].GetProperty("origin").GetString(), Is.EqualTo("viewport"));
+		Assert.That(actions[0].GetProperty("x").GetInt32(), Is.EqualTo(startX));
+		Assert.That(actions[0].GetProperty("y").GetInt32(), Is.EqualTo(y));
+		Assert.That(actions[2].GetProperty("origin").GetString(), Is.EqualTo("viewport"));
+		Assert.That(actions[2].GetProperty("x").GetInt32(), Is.EqualTo(endX));
+		Assert.That(actions[2].GetProperty("y").GetInt32(), Is.EqualTo(y));
+		Assert.That(actions[2].GetProperty("duration").GetInt32(), Is.EqualTo(500));
+	}
+
+	[Test]
+	public void WinCoreSwipeReportsTouchInjectionFailure()
 	{
 		var config = new Config();
 		config.SetProperty("TestDevice", TestDevice.Windows);
 		config.SetProperty("AutomationName", "Wincore");
 		using var driver = new RecordingWindowsDriver();
 		using var app = new RecordingApp(driver, config);
+		var failure = new InvalidOperationException("Touch injection failed.");
+		var swipe = new AppiumSwipeActions(app, (_, _, _, _) => throw failure);
 
-		var result = new AppiumSwipeActions(app).Execute(command, new Dictionary<string, object>
+		var actual = Assert.Throws<InvalidOperationException>(() => swipe.Execute("swipeLeftToRight", new Dictionary<string, object>
 		{
-			["element"] = new AppiumElement(driver, "target"),
 			["swipePercentage"] = 0.8,
 			["swipeSpeed"] = 500,
 			["withInertia"] = true,
-		});
+		}));
 
-		Assert.That(result.Result, Is.EqualTo(CommandResponseResult.Success));
-		var sequence = driver.Actions[0];
-		Assert.That(sequence.GetProperty("parameters").GetProperty("pointerType").GetString(), Is.EqualTo("mouse"));
-		var actions = sequence.GetProperty("actions");
-		Assert.That(actions.EnumerateArray().Select(action => action.GetProperty("type").GetString()),
-			Is.EqualTo(new[] { "pointerMove", "pointerDown", "pointerMove", "pointerUp" }));
-		Assert.That(actions[0].GetProperty("origin").GetProperty("element-6066-11e4-a52e-4f735466cecf").GetString(), Is.EqualTo("target"));
-		Assert.That(actions[0].GetProperty("x").GetInt32(), Is.EqualTo(startX));
-		Assert.That(actions[2].GetProperty("origin").GetString(), Is.EqualTo("pointer"));
-		Assert.That(actions[2].GetProperty("x").GetInt32(), Is.EqualTo(displacement));
+		Assert.That(actual, Is.SameAs(failure));
+		Assert.That(driver.Actions.ValueKind, Is.EqualTo(JsonValueKind.Undefined));
 	}
 
 	[TestCase("pinchToZoomIn")]
@@ -293,9 +437,26 @@ public class WindowsTouchActionsTests
 
 		Assert.That(result.Result, Is.EqualTo(CommandResponseResult.Success));
 		Assert.That(driver.RectReads, Is.GreaterThanOrEqualTo(minimumRectReads));
-		Assert.That(driver.Clicks, Is.EqualTo(1));
 		if (automationName == "Windows")
+		{
+			Assert.That(driver.Clicks, Is.EqualTo(1));
 			Assert.That(driver.RectReads, Is.Zero);
+			Assert.That(driver.Actions.ValueKind, Is.EqualTo(JsonValueKind.Undefined));
+			return;
+		}
+
+		Assert.That(driver.Clicks, Is.Zero);
+		var sequence = driver.Actions[0];
+		Assert.That(sequence.GetProperty("parameters").GetProperty("pointerType").GetString(), Is.EqualTo("mouse"));
+		var pointerActions = sequence.GetProperty("actions");
+		Assert.That(pointerActions.EnumerateArray().Select(action => action.GetProperty("type").GetString()),
+			Is.EqualTo(new[] { "pointerMove", "pointerDown", "pause", "pointerUp" }));
+		Assert.That(pointerActions[0].GetProperty("origin").GetProperty("element-6066-11e4-a52e-4f735466cecf").GetString(), Is.EqualTo("target"));
+		Assert.That(pointerActions[0].GetProperty("x").GetInt32(), Is.Zero);
+		Assert.That(pointerActions[0].GetProperty("y").GetInt32(), Is.Zero);
+		Assert.That(pointerActions[1].GetProperty("button").GetInt32(), Is.Zero);
+		Assert.That(pointerActions[2].GetProperty("duration").GetInt32(), Is.EqualTo(50));
+		Assert.That(pointerActions[3].GetProperty("button").GetInt32(), Is.Zero);
 	}
 
 	[TestCase("Wincore", false, "status", "//*[@AutomationId='status' and @IsControlElement='true']", 1)]
@@ -468,6 +629,8 @@ public class WindowsTouchActionsTests
 	{
 		public int RectReads { get; private set; }
 		public int Clicks { get; private set; }
+		public int DisplayedReads { get; private set; }
+		public Queue<bool> DisplayedStates { get; } = new();
 		public bool NativeHit { get; set; }
 		public int EditorCount { get; init; }
 		public string ElementClass { get; init; }
@@ -508,6 +671,11 @@ public class WindowsTouchActionsTests
 			}
 			else if (driverCommandToExecute == DriverCommand.ClickElement)
 				Clicks++;
+			else if (driverCommandToExecute == DriverCommand.IsElementDisplayed)
+			{
+				DisplayedReads++;
+				value = DisplayedStates.Count == 0 || DisplayedStates.Dequeue();
+			}
 			else if (driverCommandToExecute == DriverCommand.Actions)
 				Actions = JsonSerializer.SerializeToElement(parameters["actions"]);
 			else if (driverCommandToExecute == DriverCommand.Screenshot)

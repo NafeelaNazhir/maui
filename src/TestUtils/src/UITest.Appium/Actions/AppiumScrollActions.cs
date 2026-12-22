@@ -1,3 +1,4 @@
+using System.Drawing;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Appium;
 using OpenQA.Selenium.Appium.Interactions;
@@ -28,6 +29,7 @@ namespace UITest.Appium
 		const string ScrollUpToCommand = "scrollUpTo";
 
 		readonly AppiumApp _appiumApp;
+		readonly Action<AppiumDriver, Point, Point, TimeSpan> _injectTouch;
 
 		readonly protected List<string> _commands = new()
 		{
@@ -40,8 +42,14 @@ namespace UITest.Appium
 		};
 
 		public AppiumScrollActions(AppiumApp appiumApp)
+			: this(appiumApp, WindowsTouchInput.Swipe)
+		{
+		}
+
+		internal AppiumScrollActions(AppiumApp appiumApp, Action<AppiumDriver, Point, Point, TimeSpan> injectTouch)
 		{
 			_appiumApp = appiumApp;
+			_injectTouch = injectTouch;
 		}
 
 		public bool IsCommandSupported(string commandName)
@@ -330,9 +338,18 @@ namespace UITest.Appium
 			if (_appiumApp.UsesWinCore && element is not null)
 			{
 				AppiumTouchActions.WaitForStablePosition(_appiumApp, element);
+				if (strategy == ScrollStrategy.Gesture)
+				{
+					var position = element.Location;
+					_injectTouch(driver,
+						new Point(position.X + startX, position.Y + startY),
+						new Point(position.X + endX, position.Y + endY),
+						TimeSpan.FromMilliseconds(Math.Max(2, swipeSpeed)));
+					return;
+				}
+
 				// Let Windows process pointer entry before WinCore sends its immediate wheel input.
 				new Actions(driver).MoveToElement(element).Perform();
-				// WinCore reports screen coordinates but adds the window origin to viewport actions.
 				var origin = new WheelInputDevice.ScrollOrigin { Element = element };
 				ScrollWinCoreWheel(driver, origin, startX - endX, startY - endY);
 				return;

@@ -54,12 +54,30 @@ dotnet build ./src/Provisioning/Provisioning.csproj -t:ProvisionAppium -p:SkipAp
   provisioning for an unsupported version or unexpected implementation. Recheck
   upstream and update or remove the workaround when upgrading WinCore.
 - WinCore 3.3.2 supports mouse, but not touch, W3C pointer actions. The shared
-  `TouchAndHold` helper uses Windows touch injection so existing XAML `Holding`
-  handlers receive real touch input. It temporarily sets per-monitor DPI
+  `TouchAndHold`, `SwipeLeftToRight`, and `SwipeRightToLeft` helpers use Windows
+  touch injection so XAML holding and swipe controls receive real touch input
+  instead of mouse clicks or row-selecting mouse drags. Swipe contacts move
+  continuously to the requested endpoint over the supplied duration. Injection
+  temporarily sets per-monitor DPI
   awareness on the calling thread to interpret physical-pixel coordinates
   correctly, then restores the previous context. Run the test runner and Appium
   on the same interactive Windows desktop; native injection failures are reported
-  explicitly. Other platforms keep their existing long-press implementation.
+  explicitly. Mouse drag-and-drop and other platforms' gesture implementations
+  are unchanged.
+- On WinCore, `ScrollStrategy.Gesture` also uses native touch input, including
+  pull-to-refresh gestures. `Auto` and `Programmatically` retain wheel-based
+  scrolling. Use swipe helpers for SwipeView interactions; `DragCoordinates`
+  intentionally remains a mouse drag on WinCore for drag-and-drop tests.
+- WinCore can find offscreen controls in its automation tree. `ScrollTo` keeps
+  scrolling until the target is displayed, rather than stopping as soon as the
+  target exists. This prevents subsequent physical taps from targeting controls
+  that are still outside the visible scroll area.
+- WinCore element taps and left clicks use direct, element-origin mouse actions
+  after the target stops moving. This avoids the driver's ancestor pre-focus,
+  which can produce extra focus/unfocus events or dismiss a popup. A 50 ms
+  press-to-release interval lets WinUI publish asynchronous focus changes before
+  a button's click callback reads them. Calendar-day selection must use the
+  selection API: WinCore's XML snapshot does not contain `IsSelected`.
 - Windows alert lookup recognizes WinCore's visible `ContentDialog`, dialog
   `Popup`, and action-sheet `Flyout`/`FlyoutPresenter` containers, accepting both
   `False` and `false` visibility values. Popup dialog markers and the action-sheet

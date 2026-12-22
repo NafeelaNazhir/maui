@@ -98,6 +98,9 @@ namespace UITest.Appium
 
 		CommandResponse TapElement(AppiumElement element)
 		{
+			if (_appiumApp.UsesWinCore)
+				return TapWinCoreElement(_appiumApp, element);
+
 			WaitForStablePosition(_appiumApp, element);
 
 			try
@@ -126,6 +129,21 @@ namespace UITest.Appium
 				PointF p = ElementToClickablePoint(element);
 				return TapCoordinates(p.X, p.Y);
 			}
+		}
+
+		internal static CommandResponse TapWinCoreElement(AppiumApp app, AppiumElement element)
+		{
+			WaitForStablePosition(app, element);
+			// WinCore's element click focuses an ancestor first, causing extra focus transitions.
+			var (pointer, button) = CreateSinglePointer(app);
+			var sequence = new ActionSequence(pointer, 0);
+			sequence.AddAction(pointer.CreatePointerMove(element, 0, 0, TimeSpan.FromMilliseconds(5)));
+			sequence.AddAction(pointer.CreatePointerDown(button));
+			// WinUI publishes focus changes asynchronously, before the release invokes a button.
+			sequence.AddAction(pointer.CreatePause(TimeSpan.FromMilliseconds(50)));
+			sequence.AddAction(pointer.CreatePointerUp(button));
+			app.Driver.PerformActions([sequence]);
+			return CommandResponse.SuccessEmptyResponse;
 		}
 
 		internal static void WaitForStablePosition(AppiumApp app, AppiumElement element)
@@ -384,7 +402,7 @@ namespace UITest.Appium
 				{
 					IUIElement found = _appiumApp.FindElement(toElementId);
 
-					if (found != null)
+					if (found != null && (!_appiumApp.UsesWinCore || found.IsDisplayed()))
 					{
 						// Success!
 						return CommandResponse.SuccessEmptyResponse;

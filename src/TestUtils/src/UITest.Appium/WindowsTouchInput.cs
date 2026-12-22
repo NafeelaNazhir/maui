@@ -12,9 +12,18 @@ internal static class WindowsTouchInput
 	static bool _initialized;
 
 	internal static void TouchAndHold(AppiumDriver driver, float x, float y)
+		=> PerformGesture(driver, new PointF(x, y), new PointF(x, y), TimeSpan.FromSeconds(2));
+
+	internal static void Swipe(AppiumDriver driver, Point start, Point end, TimeSpan duration)
+		=> PerformGesture(driver, start, end, duration);
+
+	static void PerformGesture(AppiumDriver driver, PointF start, PointF end, TimeSpan duration)
 	{
 		if (!OperatingSystem.IsWindows())
 			throw new PlatformNotSupportedException("WinCore touch injection requires the test runner on the same Windows desktop as Appium.");
+
+		if (duration <= TimeSpan.Zero)
+			throw new ArgumentOutOfRangeException(nameof(duration), "The touch gesture duration must be positive.");
 
 		// WinCore reports physical pixels; a DPI-unaware runner must not scale injected touch positions.
 		var previousDpiContext = SetThreadDpiAwarenessContext((nint)(-4));
@@ -22,7 +31,7 @@ internal static class WindowsTouchInput
 			throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not set the touch-injection thread's DPI awareness.");
 		try
 		{
-			TouchAndHoldCore(driver, x, y);
+			InjectGesture(driver, start, end, duration);
 		}
 		finally
 		{
@@ -31,14 +40,15 @@ internal static class WindowsTouchInput
 		}
 	}
 
-	static void TouchAndHoldCore(AppiumDriver driver, float x, float y)
+	static void InjectGesture(AppiumDriver driver, PointF start, PointF end, TimeSpan duration)
 	{
 		var handle = checked((nint)Convert.ToInt64(driver.CurrentWindowHandle, 16));
 		if (!IsWindow(handle))
 			throw new InvalidOperationException("The WinCore window is not available on the test runner's Windows desktop.");
 
 		var origin = driver.Manage().Window.Position;
-		var point = new Point(checked(origin.X + (int)x), checked(origin.Y + (int)y));
+		var startPoint = new Point(checked(origin.X + (int)start.X), checked(origin.Y + (int)start.Y));
+		var endPoint = new Point(checked(origin.X + (int)end.X), checked(origin.Y + (int)end.Y));
 
 		lock (InjectionLock)
 		{
@@ -56,24 +66,30 @@ internal static class WindowsTouchInput
 				{
 					PointerType = 2, // PT_TOUCH
 					PointerId = 0,
-					PixelLocation = point,
+					PixelLocation = startPoint,
 					PointerFlags = PointerFlags.Down | PointerFlags.InRange | PointerFlags.InContact
 				},
 				TouchMask = 1, // TOUCH_MASK_CONTACTAREA
-				Contact = new NativeRect { Left = point.X - 2, Top = point.Y - 2, Right = point.X + 2, Bottom = point.Y + 2 }
 			};
+			SetContactLocation(ref contact, startPoint);
 
 			Inject(ref contact);
 			bool completed = false;
 			try
 			{
 				var timer = Stopwatch.StartNew();
-				while (timer.Elapsed < TimeSpan.FromSeconds(2))
+				while (true)
 				{
-					// Windows cancels a held touch unless it receives stationary update frames.
+					// Windows requires update frames even when the contact is stationary.
 					Thread.Sleep(20);
+					var progress = Math.Min(1, timer.Elapsed.TotalMilliseconds / duration.TotalMilliseconds);
+					SetContactLocation(ref contact, new Point(
+						checked((int)Math.Round(startPoint.X + ((double)endPoint.X - startPoint.X) * progress)),
+						checked((int)Math.Round(startPoint.Y + ((double)endPoint.Y - startPoint.Y) * progress))));
 					contact.PointerInfo.PointerFlags = PointerFlags.Update | PointerFlags.InRange | PointerFlags.InContact;
 					Inject(ref contact);
+					if (progress >= 1)
+						break;
 				}
 				completed = true;
 			}
@@ -84,6 +100,12 @@ internal static class WindowsTouchInput
 				Inject(ref contact);
 			}
 		}
+	}
+
+	static void SetContactLocation(ref PointerTouchInfo contact, Point point)
+	{
+		contact.PointerInfo.PixelLocation = point;
+		contact.Contact = new NativeRect { Left = point.X - 2, Top = point.Y - 2, Right = point.X + 2, Bottom = point.Y + 2 };
 	}
 
 	static void Inject(ref PointerTouchInfo contact)

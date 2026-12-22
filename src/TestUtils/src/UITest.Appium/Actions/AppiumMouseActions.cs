@@ -96,6 +96,9 @@ namespace UITest.Appium
 
 		CommandResponse ClickElement(AppiumElement element)
 		{
+			if (_appiumApp.UsesWinCore)
+				return AppiumTouchActions.TapWinCoreElement(_appiumApp, element);
+
 			string? identifier = null;
 
 			// If the click fails on catalyst we need to retrieve the element again
