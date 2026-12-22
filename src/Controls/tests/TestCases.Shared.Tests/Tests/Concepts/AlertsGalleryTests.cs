@@ -53,8 +53,8 @@ namespace Microsoft.Maui.TestCases.Tests
 
 			App.WaitForNoElement(() => App.GetAlert());
 
-			var textAfterClick = remote.GetEventLabel().GetText();
-			ClassicAssert.AreEqual($"Event: {test} (SUCCESS 1)", textAfterClick);
+			App.RetryAssert(() =>
+				ClassicAssert.AreEqual($"Event: {test} (SUCCESS 1)", remote.GetEventLabel().GetText()));
 		}
 
 		[Test]
@@ -91,8 +91,8 @@ namespace Microsoft.Maui.TestCases.Tests
 
 			App.WaitForNoElement(() => App.GetAlert());
 
-			var textAfterClick = remote.GetEventLabel().GetText();
-			ClassicAssert.AreEqual($"Event: {test} (SUCCESS 1)", textAfterClick);
+			App.RetryAssert(() =>
+				ClassicAssert.AreEqual($"Event: {test} (SUCCESS 1)", remote.GetEventLabel().GetText()));
 		}
 
 		[Test]

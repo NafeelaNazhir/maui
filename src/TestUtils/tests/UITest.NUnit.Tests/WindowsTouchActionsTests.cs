@@ -353,23 +353,41 @@ public class WindowsTouchActionsTests
 		Assert.That(driver.Queries.Select(query => query.Using), Is.EqualTo(new[] { "accessibility id", "xpath" }));
 	}
 
-	[TestCase("Wincore")]
-	[TestCase("Windows")]
-	public void WindowsAlertLookupFindsOnlyTheActiveAlertAndActionSheet(string automationName)
+	[TestCase("Wincore", "false", "FlyoutPresenter")]
+	[TestCase("Wincore", "False", "FlyoutPresenter")]
+	[TestCase("Wincore", "false", "Flyout")]
+	[TestCase("Wincore", "False", "Flyout")]
+	[TestCase("Windows", "False", "Flyout")]
+	public void WindowsAlertLookupFindsOnlyTheActiveAlertAndActionSheet(string automationName, string visible, string flyoutClass)
 	{
 		var config = new Config();
 		config.SetProperty("TestDevice", TestDevice.Windows);
 		config.SetProperty("AutomationName", automationName);
 		using var driver = new RecordingWindowsDriver
 		{
-			XPathTree = XDocument.Parse(automationName == "Wincore" ? """
+			XPathTree = XDocument.Parse(automationName == "Wincore" ? $$"""
 				<Window>
 					<Pane ClassName="ContentDialog" IsOffscreen="true" AutomationId="inactive-alert" />
-					<Pane ClassName="ContentDialog" IsOffscreen="false" AutomationId="active-alert" />
-					<Pane ClassName="FlyoutPresenter" IsOffscreen="false" AutomationId="ordinary-flyout" />
-					<Pane ClassName="FlyoutPresenter" IsOffscreen="false" AutomationId="active-sheet">
+					<Pane ClassName="ContentDialog" IsOffscreen="True" AutomationId="inactive-alert-uppercase" />
+					<Pane ClassName="ContentDialog" IsOffscreen="{{visible}}" AutomationId="active-alert" />
+					<Window ClassName="Popup" IsOffscreen="{{visible}}" AutomationId="empty-popup" />
+					<Window ClassName="Popup" IsOffscreen="True" AutomationId="inactive-popup">
+						<Pane AutomationId="ContentScrollViewer" />
+						<Button AutomationId="SecondaryButton" />
+					</Window>
+					<Window ClassName="Popup" IsOffscreen="{{visible}}" AutomationId="active-popup">
+						<Pane AutomationId="ContentScrollViewer" />
+						<Button AutomationId="SecondaryButton" />
+					</Window>
+					<Pane ClassName="{{flyoutClass}}" IsOffscreen="{{visible}}" AutomationId="ordinary-flyout" />
+					<Pane ClassName="{{flyoutClass}}" IsOffscreen="True" AutomationId="inactive-sheet">
 						<Text AutomationId="ActionSheetTitle" />
 					</Pane>
+					<Window ClassName="Popup" IsOffscreen="True" AutomationId="sheet-popup">
+						<Pane ClassName="{{flyoutClass}}" IsOffscreen="{{visible}}" AutomationId="active-sheet">
+							<Text AutomationId="ActionSheetTitle" />
+						</Pane>
+					</Window>
 				</Window>
 				""" : """
 				<Window>
@@ -381,8 +399,11 @@ public class WindowsTouchActionsTests
 		};
 		using var app = new AppiumWindowsApp(driver, config);
 
-		Assert.That(app.GetAlerts(), Has.Count.EqualTo(2));
-		Assert.That(driver.XPathMatches, Is.EqualTo(new[] { "active-alert", "active-sheet" }));
+		var expected = automationName == "Wincore"
+			? new[] { "active-alert", "active-popup", "active-sheet" }
+			: new[] { "active-alert", "active-sheet" };
+		Assert.That(app.GetAlerts(), Has.Count.EqualTo(expected.Length));
+		Assert.That(driver.XPathMatches, Is.EqualTo(expected));
 	}
 
 	[TestCase(TestDevice.Windows, "Windows")]
