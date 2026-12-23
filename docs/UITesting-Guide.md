@@ -78,6 +78,9 @@ dotnet build ./src/Provisioning/Provisioning.csproj -t:ProvisionAppium -p:SkipAp
   press-to-release interval lets WinUI publish asynchronous focus changes before
   a button's click callback reads them. Calendar-day selection must use the
   selection API: WinCore's XML snapshot does not contain `IsSelected`.
+  These WinCore paths do not change other drivers' failed-tap fallbacks: iOS
+  uses element-relative `mobile: tap`, while the remaining tap fallback uses
+  the driver's `ClickablePoint` rather than assuming the element center.
 - Windows alert lookup recognizes WinCore's visible `ContentDialog`, dialog
   `Popup`, and action-sheet `Flyout`/`FlyoutPresenter` containers, accepting both
   `False` and `false` visibility values. Popup dialog markers and the action-sheet

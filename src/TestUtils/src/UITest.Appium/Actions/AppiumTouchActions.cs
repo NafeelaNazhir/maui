@@ -126,7 +126,7 @@ namespace UITest.Appium
 				// with content in it; if the content is just a TextBlock, we'll end up here)
 
 				// All is not lost; we can figure out the location of the element in in the application window and Tap in that spot
-				PointF p = ElementToClickablePoint(element);
+				PointF p = AppiumMouseActions.ElementToClickablePoint(element);
 				return TapCoordinates(p.X, p.Y);
 			}
 		}

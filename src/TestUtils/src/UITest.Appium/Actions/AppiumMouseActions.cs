@@ -277,7 +277,7 @@ namespace UITest.Appium
 			return null;
 		}
 
-		static PointF ElementToClickablePoint(AppiumElement element)
+		internal static PointF ElementToClickablePoint(AppiumElement element)
 		{
 			string cpString = element.GetAttribute("ClickablePoint");
 			string[] parts = cpString.Split(',');
