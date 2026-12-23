@@ -18,6 +18,9 @@ namespace Microsoft.Maui.TestCases.Tests.Issues
 		{
 			App.WaitForElement("TestButton");
 			App.Tap("TestButton");
+#if WINDOWS
+			Assert.That(App.WaitForTextToBePresentInElement("TestButton", "Success"), Is.True);
+#endif
 			Assert.That(App.FindElement("TestButton").GetText(), Is.EqualTo("Success"));
 		}
 	}

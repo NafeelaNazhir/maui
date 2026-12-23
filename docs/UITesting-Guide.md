@@ -71,7 +71,8 @@ dotnet build ./src/Provisioning/Provisioning.csproj -t:ProvisionAppium -p:SkipAp
 - WinCore can find offscreen controls in its automation tree. `ScrollTo` keeps
   scrolling until the target is displayed, rather than stopping as soon as the
   target exists. This prevents subsequent physical taps from targeting controls
-  that are still outside the visible scroll area.
+  that are still outside the visible scroll area. Core-gallery state tests also
+  scroll their state-change buttons into view before tapping them.
 - WinCore element taps and left clicks use direct, element-origin mouse actions
   after the target stops moving. This avoids the driver's ancestor pre-focus,
   which can produce extra focus/unfocus events or dismiss a popup. A 50 ms
@@ -81,12 +82,22 @@ dotnet build ./src/Provisioning/Provisioning.csproj -t:ProvisionAppium -p:SkipAp
   These WinCore paths do not change other drivers' failed-tap fallbacks: iOS
   uses element-relative `mobile: tap`, while the remaining tap fallback uses
   the driver's `ClickablePoint` rather than assuming the element center.
+- Time-picker hours can exist in the automation tree with zero bounds while
+  virtualized. Windows tests use `windows: select` on the hour's selection
+  pattern before accepting or canceling. For asynchronous button commands,
+  wait for the expected result text before asserting it.
+- For asynchronous formatted-span updates, label existence alone does not mean
+  the spans are ready. The Windows `Issue2894` test allows 500 ms for the sample's
+  deliberately delayed updates before refreshing the tap coordinates. Each
+  gesture is sent once, and the original counter checks are unchanged.
 - Windows alert lookup recognizes WinCore's visible `ContentDialog`, dialog
   `Popup`, and action-sheet `Flyout`/`FlyoutPresenter` containers, accepting both
   `False` and `false` visibility values. Popup dialog markers and the action-sheet
   title distinguish dialogs from unrelated popups. After dismissal, wait for the
   result label as well as popup removal: the result can arrive after the dialog
   leaves the accessibility tree.
+- After double-tapping a Windows context-menu item, dismiss any remaining menu
+  and wait for it to disappear before tapping a row behind it.
 - WinCore screenshots are cropped to the visible window frame returned by
   `DwmGetWindowAttribute(DWMWA_EXTENDED_FRAME_BOUNDS)` before the existing
   title-bar and test-specific crops. The WinCore root rectangle and DWM bounds
@@ -94,6 +105,8 @@ dotnet build ./src/Provisioning/Provisioning.csproj -t:ProvisionAppium -p:SkipAp
   invisible resize margins without changing `includeTitleBar` or app content.
   The test runner must run on the same Windows desktop as Appium. Invalid or
   changing capture bounds fail explicitly instead of producing clipped baselines.
+  Window size and display scaling must match the baseline environment; image
+  dimension differences are not percentage-tolerance failures.
 
 Run the Node provisioning regression checks with
 `Invoke-Pester ./src/Provisioning/Provisioning.Tests.ps1`.

@@ -31,6 +31,11 @@ public class Issue2894 : _IssuesUITest
 			App.Tap($"TestSpan{i}");
 			App.WaitForElement($"{kGesture1}{i - 1}");
 			App.WaitForElement(kLabelAutomationId);
+#if WINDOWS
+			// The sample's span updates include up to 200 ms of asynchronous delays.
+			Task.Delay(TimeSpan.FromSeconds(0.5)).Wait();
+			target = App.WaitForElement(kLabelAutomationId).GetRect();
+#endif
 			PerformGestureActionForFirstSpan(target);
 			PerformGestureActionForSecondSpan(target);
 		}
