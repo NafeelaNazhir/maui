@@ -20,7 +20,11 @@ public class Issue18896 : _IssuesUITest
 	{
 		App.WaitForElement("WaitForStubControl");
 
+#if WINDOWS
+		App.ScrollDown(ListView, ScrollStrategy.Gesture);
+#else
 		App.ScrollDown(ListView);
+#endif
 #if ANDROID || WINDOWS
 		App.ScrollUp(ListView, ScrollStrategy.Gesture, 0.9);
 #else

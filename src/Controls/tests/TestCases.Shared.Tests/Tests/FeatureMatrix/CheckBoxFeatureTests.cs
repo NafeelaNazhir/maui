@@ -43,11 +43,20 @@ public class CheckBoxFeatureTests : _GalleryUITest
 	{
 		App.WaitForElement(ResetButton);
 		App.Tap(ResetButton);
+#if WINDOWS
+		Assert.That(App.WaitForTextEqualToElement(IsCheckedLabel, "True"), Is.True);
+#endif
 		App.WaitForElement(IsCheckedSwitch);
 		App.Tap(IsCheckedSwitch);
+#if WINDOWS
+		Assert.That(App.WaitForTextEqualToElement(IsCheckedLabel, "False"), Is.True);
+#endif
 		Assert.That(App.FindElement(IsCheckedLabel).GetText(), Is.EqualTo("False"));
 		App.WaitForElement(IsCheckedSwitch);
 		App.Tap(IsCheckedSwitch);
+#if WINDOWS
+		Assert.That(App.WaitForTextEqualToElement(IsCheckedLabel, "True"), Is.True);
+#endif
 		Assert.That(App.FindElement(IsCheckedLabel).GetText(), Is.EqualTo("True"));
 	}
 

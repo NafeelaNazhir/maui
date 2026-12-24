@@ -60,11 +60,20 @@ public class VisualStateManager_SwitchFeatureTests : _GalleryUITest
 	{
 		App.WaitForElement("SwitchReset");
 		App.Tap("SwitchReset");
+#if WINDOWS
+		Assert.That(App.WaitForTextEqualToElement("SwitchState", "State: Normal"), Is.True);
+#endif
 		App.WaitForElement("VSMSwitch");
 		App.Tap("VSMSwitch");
+#if WINDOWS
+		Assert.That(App.WaitForTextEqualToElement("SwitchState", "State: On"), Is.True);
+#endif
 		var stateText = App.FindElement("SwitchState").GetText();
 		Assert.That(stateText, Is.EqualTo("State: On"));
 		App.Tap("VSMSwitch");
+#if WINDOWS
+		Assert.That(App.WaitForTextEqualToElement("SwitchState", "State: Off"), Is.True);
+#endif
 		stateText = App.FindElement("SwitchState").GetText();
 		Assert.That(stateText, Is.EqualTo("State: Off"));
 	}

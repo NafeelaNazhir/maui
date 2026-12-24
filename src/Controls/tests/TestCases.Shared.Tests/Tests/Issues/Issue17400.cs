@@ -22,7 +22,12 @@ namespace Microsoft.Maui.TestCases.Tests.Issues
 			App.Tap("UpdateBtn");
 
 			App.WaitForElement("WaitForStubControl");
+#if WINDOWS
+			// The scrollbar briefly appears when the CollectionView becomes visible.
+			VerifyScreenshot(retryTimeout: TimeSpan.FromSeconds(5));
+#else
 			VerifyScreenshot();
+#endif
 		}
 	}
 }
